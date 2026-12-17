@@ -60,12 +60,12 @@ function createService(dbFile,key){
    if(!url.pathname.startsWith(path))return err('Не найдено',404);
    const ip=hash(req.headers['x-real-ip']||req.socket.remoteAddress||'');
    const slow=()=>err('Слишком много попыток. Попробуйте позже.',429);
-   if(route==='health')return reply(200,{service:'nodeshift.pw',version:'0.4.0',online:sessions.size});
+   if(route==='health')return reply(200,{service:'nodeshift.pw',version:'0.5.1',online:sessions.size});
    if(!rate('api'+ip,600))return slow();
    if(route==='release'&&req.method==='GET')return reply(200,release.manifest());
    if(route.startsWith('download/')){
     if(!rate('download'+ip,24))return slow();
-    if(!release.download(route.slice(9),req,res))return err('Сборка недоступна',404);
+    if(!await release.download(route.slice(9),req,res))return err('Сборка недоступна',404);
     return
    }
    if(route==='oauth/open'&&req.method==='GET'){

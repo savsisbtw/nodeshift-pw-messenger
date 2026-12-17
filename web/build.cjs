@@ -14,7 +14,7 @@ const result=template.replace(/\{\{(\w+)\}\}/g,(_,name)=>values[name]);
 const license=client.slice(client.lastIndexOf('<!--'));
 fs.writeFileSync('dist/index.html',result+'\n'+license);
 const dir='dist/site';
-const asset='messenger-040';
+const asset='messenger-051';
 const dest=dir+'/'+asset;
 fs.mkdirSync(dest,{recursive:true});
 fs.copyFileSync('assets/mark.svg',dest+'/mark.svg');
