@@ -2,17 +2,26 @@ name: Messenger
 options:
   deploymentTarget:
     iOS: "16.0"
+packages:
+  Nearby:
+    url: https://github.com/google/nearby.git
+    revision: c211b5b217efae2797d9aee9062b91ceee9be5a3
 targets:
   Messenger:
     type: application
     platform: iOS
     sources: [Messenger]
+    dependencies:
+      - package: Nearby
+        product: NearbyConnections
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: pw.nodeshift.messenger
         PRODUCT_NAME: Messenger
-        MARKETING_VERSION: 0.4.0
-        CURRENT_PROJECT_VERSION: 10
+        OTHER_LDFLAGS: "$(inherited) -ObjC"
+        CODE_SIGN_ENTITLEMENTS: Nearby.entitlements
+        MARKETING_VERSION: 0.5.0
+        CURRENT_PROJECT_VERSION: 11
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: nodeshift.pw

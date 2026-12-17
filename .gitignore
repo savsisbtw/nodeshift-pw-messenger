@@ -17,3 +17,6 @@ ios/Messenger/*.html
 *.dpapi
 windows/app.ico
 server/releases/
+android/build/
+android/.gradle/
+ios/DerivedData/

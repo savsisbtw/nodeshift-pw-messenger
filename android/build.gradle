@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' version '8.9.2' }
+android {
+    namespace 'pw.nodeshift.messenger'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'pw.nodeshift.messenger'
+        minSdk 26
+        targetSdk 35
+        versionCode 11
+        versionName '0.5.0'
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['out/src']
+            assets.srcDirs = ['out/assets']
+            res.srcDirs = ['out/res']
+        }
+    }
+    buildTypes { release { minifyEnabled false } }
+}
+dependencies { implementation 'com.google.android.gms:play-services-nearby:19.5.1' }

@@ -50,6 +50,7 @@ final class App: UIResponder, UIApplicationDelegate {
 @MainActor
 final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, UNUserNotificationCenterDelegate {
     private let radio = Radio()
+    private let meshLink = NearbyLink()
     private let lan = LocalLink()
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
     override var prefersHomeIndicatorAutoHidden: Bool { false }
@@ -59,12 +60,13 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        config.userContentController.add(meshLink, name: "mesh")
         config.userContentController.add(radio, name: "ble")
         config.userContentController.add(lan, name: "lan")
         config.userContentController.add(self, name: "system")
         UNUserNotificationCenter.current().delegate = self
         let web = WKWebView(frame: .zero, configuration: config)
-        radio.web = web; lan.web = web; web.uiDelegate = self
+        meshLink.web = web; radio.web = web; lan.web = web; web.uiDelegate = self
         web.navigationDelegate = self
         web.scrollView.bounces = false
         web.scrollView.contentInsetAdjustmentBehavior = .never

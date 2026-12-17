@@ -36,6 +36,7 @@ public final class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private Radio radio;
+    private NearbyLink nearby;
     private LocalLink lan;
     private PermissionRequest pending;
     private ValueCallback<Uri[]> picker;
@@ -141,6 +142,8 @@ public final class MainActivity extends Activity {
             }
         });
 
+        nearby = new NearbyLink(this,web);
+        web.addJavascriptInterface(nearby,"Mesh");
         radio = new Radio(this, web);
         lan = new LocalLink(this, web);
         web.addJavascriptInterface(new Bridge(), "Native");
@@ -240,6 +243,7 @@ public final class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
         super.onRequestPermissionsResult(code, names, grants);
         try {
+            if (code == NearbyLink.REQUEST && nearby != null) nearby.permissions();
             if (code == Radio.REQUEST && radio != null && grants != null) radio.permissions(grants);
             if (code == CAPTURE && pending != null) {
                 PermissionRequest r = pending;
@@ -440,6 +444,7 @@ public final class MainActivity extends Activity {
     @Override protected void onDestroy() {
         setCallLocks(false);
         cancelCallNotice();
+        nearby.stop();
         radio.close();
         lan.stop();
         web.destroy();

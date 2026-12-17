@@ -49,6 +49,9 @@ jobs:
           if [ ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ] || [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
       - run: bash android/build.sh
         env:
           NS_ANDROID_P12: ${{ secrets.NS_ANDROID_P12 }}
@@ -60,7 +63,7 @@ jobs:
           if-no-files-found: error
   ios:
     runs-on: ${{ inputs.mac || 'macos-15-intel' }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -69,9 +72,13 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node build.cjs
       - run: node --test tests/*.test.mjs
-      - run: command -v xcodegen || brew install xcodegen
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: 1
+      - name: Install XcodeGen
+        run: |
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          cd "$RUNNER_TEMP"
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c -
+          unzip -qo xcodegen.zip
+          dirname "$(find "$RUNNER_TEMP" -type f -name xcodegen -print -quit)" >> "$GITHUB_PATH"
       - run: bash ios/build.sh
       - uses: actions/upload-artifact@v4
         with:
