@@ -30,6 +30,10 @@ function createService(dbFile,key){
  CREATE INDEX IF NOT EXISTS recipients ON pending(dest);
  CREATE TABLE IF NOT EXISTS blocks(owner TEXT,sender TEXT,PRIMARY KEY(owner,sender));`);
  const query=sql=>db.prepare(sql);
+ db.exec('CREATE TABLE IF NOT EXISTS ratings(sub TEXT, build INTEGER, score INTEGER, PRIMARY KEY(sub,build))');
+ function configuration(){
+  return JSON.parse(fs.readFileSync(__dirname+'/client.json','utf8').replace(/^\uFEFF/,''))
+ }
  const sessions=new Map(),flows=new Map(),images=new Map(),limits=new Map();
  function rate(tag,max,ms=minute){
   let entry=limits.get(tag);
@@ -55,7 +59,7 @@ function createService(dbFile,key){
    if(!url.pathname.startsWith(path))return err('Не найдено',404);
    const ip=hash(req.headers['x-real-ip']||req.socket.remoteAddress||'');
    const slow=()=>err('Слишком много попыток. Попробуйте позже.',429);
-   if(route==='health')return reply(200,{service:'nodeshift.pw',version:'0.3.3',online:sessions.size});
+   if(route==='health')return reply(200,{service:'nodeshift.pw',version:'0.4.0',online:sessions.size});
    if(!rate('api'+ip,600))return slow();
    if(route==='oauth/open'&&req.method==='GET'){
     const state=q.get('state'),f=flows.get(state);
@@ -77,6 +81,7 @@ function createService(dbFile,key){
    let body='';for await(const chunk of req){body+=chunk;if(body.length>8192)return err()}
    const d=JSON.parse(body);
    if(!d||typeof d!=='object'||Array.isArray(d))return err();
+   if(route==='client')return reply(200,configuration());
    if(route==='captcha'){
     if(!rate('img'+ip,60)||images.size>=4096)return slow();
     const text=Array.from({length:5},()=>crypto.randomInt(0,10)).join('');
@@ -97,6 +102,9 @@ function createService(dbFile,key){
     if(!f||f.until<Date.now()||typeof d.verifier!=='string'||hash(d.verifier)!==f.challenge)return err('Срок входа истёк');
     if(!f.sub)return reply(202,{wait:true});
     const old=query('SELECT * FROM users WHERE sub=?').get(f.sub);
+    const binding=hash('local:'+f.sub);
+    if(d.binding&&d.binding!==binding)return err('Выберите тот же аккаунт Google, что при первом входе.');
+    if(!old&&!d.alias)return reply(200,{needsName:true});
     const name=old?.alias||d.alias;
     if(!validName(name))return err('Выберите юзернейм из 3–24 латинских букв, цифр и _');
     if(query('SELECT 1 FROM users WHERE alias=? AND sub<>?').get(name,f.sub))return reply(409,{taken:true});
@@ -106,10 +114,15 @@ function createService(dbFile,key){
     if(old&&old.pub!==f.pub)erase(old.pub);
     if(old)sessions.get(old.pub)?.close(4001);
     query('INSERT OR REPLACE INTO users VALUES (?,?,?,?,?,?,?)').run(f.sub,name,f.pub,hash(token),Date.now()+30*day,Date.now(),'v2');
-    return reply(200,{token,alias:name})
+    return reply(200,{token,alias:name,binding})
    }
    const u=auth(req.headers.authorization?.replace(/^Bearer /,'')||d._t);
    if(!u)return err('Повторите вход',401);
+   if(route==='rating'){
+    if(!rate('rating'+u.sub,10)||!Number.isInteger(d.score)||d.score<1||d.score>5||!Number.isSafeInteger(d.build)||d.build<10||d.build>configuration().build)return err();
+    query('INSERT OR REPLACE INTO ratings VALUES (?,?,?)').run(u.sub,d.build,d.score);
+    return reply(200,{ok:true})
+   }
    if(route==='find'){
     if(!rate('find'+u.sub,120))return slow();
     if(!validName(d.alias))return err('Проверьте @юзернейм');
@@ -127,7 +140,7 @@ function createService(dbFile,key){
     query('DELETE FROM pending WHERE dest=? AND sender=?').run(u.pub,d.pub);return reply(200,{ok:true})
    }
    if(route==='delete'||route==='logout'){
-    if(route==='delete'){erase(u.pub);query('DELETE FROM users WHERE sub=?').run(u.sub)}
+    if(route==='delete'){query('DELETE FROM ratings WHERE sub=?').run(u.sub);erase(u.pub);query('DELETE FROM users WHERE sub=?').run(u.sub)}
     else query('UPDATE users SET token=NULL,expires=0 WHERE sub=?').run(u.sub);
     sessions.get(u.pub)?.close(4001);return reply(200,{ok:true})
    }

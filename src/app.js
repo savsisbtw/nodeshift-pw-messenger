@@ -1,6 +1,6 @@
 const $=q=>document.querySelector(q),root=$('.phone');
 let me,account,people=[],chats=[],order=[],calls=[],saved=[],unread={},sounds=true;
-let localJoin=false;
+
 let page='join',index,draft,via=WIFI,stack=[];
 const pages={auth:authScreen,join,chats:chatsPage,contacts,new:contacts,near:nearby,me:()=>profile(true),person:()=>profile(),edit:editor,calls:callsPage,chat,call:callView};
 function render(){
@@ -9,21 +9,24 @@ function render(){
  if(page==='call')attachMedia();if(ws?.ok)$('.mode')?.classList.add('up')
 }
 function go(route,reset=false){
+ if(!session&&!['join','auth'].includes(route))return;
+ const prev=page;
  if(reset)stack=[];
  else stack.push({page,index});
  const [name,n]=route.split(':');
  page=name;index=Number(n);
  if(page==='edit')draft={...me};
  if(page==='chat'){delete unread[index];persist()}
- render()
+ render();
+ if(prev!==page)root.firstElementChild.classList.add(reset?'switching':'forward')
 }
 function backAction(){
  if(page==='auth'&&!$('.shade'))return cancelAuth();
  if($('.shade'))return closeModal();
  if(callState)return endCall();
- if(!account)return;
+ if(!session)return;
  const prior=stack.pop()||{page:'chats'};
- page=prior.page;index=prior.index;render()
+ page=prior.page;index=prior.index;render();root.firstElementChild.classList.add('reverse')
 }
 window.backAction=backAction;
 function refreshMessage(){
@@ -68,11 +71,22 @@ function upload(a){
 async function act(route){
  const [a,arg]=route.split(':'),i=Number(arg);
  closeModal();
+ const gate={attach:'photos',avatar:'photos',banner:'photos',edit:'profile',contacts:'contacts',save:'contacts',review:'feedback',rate:'feedback'};
+ if(gate[a]&&!enabled(gate[a]))return unavailable();
+ if((a==='host'||a==='joinCode')&&!enabled(via===BLE?'ble':'wifi'))return unavailable();
  if(tabs.some(t=>t[0]===a))return go(a,true);
  switch(a){
-  case 'local':localJoin=true;return render();
+  case 'register':return startAuth('register');
+  case 'guide':return sheet('Как пользоваться','<h3>1. Найдите друга</h3><p>В «Поиске» введите его имя после @. Нажмите на своё имя, чтобы скопировать его и отправить другу.</p><h3>2. Напишите или позвоните</h3><p>Откройте профиль друга. Выберите сообщение, звонок или видео. Чтобы принимать звонки, держите приложение открытым.</p><h3>3. Если пропала сеть</h3><p>В «Чатах» нажмите «Интернет». На двух телефонах выберите Bluetooth или общую сеть Wi-Fi. Один создаёт код, второй его вводит. Сверьте символы. Чтобы вернуться в интернет, нажмите «Рядом» вверху.</p>');
+  case 'updates':return releaseSheet();
+  case 'checkUpdate':return refreshSettings(true);
+  case 'download':return openExternal('https://nodeshift.pw/');
+  case 'review':return ratingSheet();
+  case 'rate':
+   if(!online)return toast('Для отправки оценки включите интернет');
+   await api('rating',{build:BUILD,score:i});return toast('Спасибо за оценку!');
   case 'auth':return startAuth();
-  case 'cancelAuth':localJoin=false;return cancelAuth();
+  case 'cancelAuth':return cancelAuth();
   case 'refresh':return captchaImage();
   case 'poll':return checkLogin();
   case 'docs':return sheet('nodeshift.pw',legal+btn('support','Поддержка NodeShift','big'));
@@ -81,20 +95,26 @@ async function act(route){
   case 'notifications':askNotifications();return toast('Уведомления доступны, пока приложение активно');
   case 'erase':return sheet('Удалить данные?','<p>Профиль, ключи и история мессенджера будут удалены без возможности восстановления. Аккаунт Google и NodeShift останется.</p>'+btn('deleteNow','Удалить навсегда','big miss'));
   case 'deleteNow':
-   if(session)await api('delete');stopNet();disconnect();await persistence;
+   stopNet();
+   try{await api('delete')}catch(e){if(online)connectNet();throw e}
+   disconnect();await persistence;
+   if(keyId)await deviceSecret(keyId,'delete');
    {const req=indexedDB.deleteDatabase('nodeshift-messenger');req.onsuccess=()=>location.reload();req.onerror=()=>toast('Не удалось очистить данные')}return;
   case 'block':await api('block',{pub:people[i].pub,block:!people[i].blocked});people[i].blocked=!people[i].blocked;persist();return render();
   case 'back':return backAction();
   case 'close':return;
   case 'sounds':sounds=!sounds;tone('receive');persist();return render();
-  case 'logout':await api('logout');session=null;online=false;stopNet();await persist();go('me',true);return;
-  case 'lock':stopNet();disconnect();await keyIO('del');return persistence.then(()=>location.reload());
+  case 'logout':return sheet('Выйти из аккаунта?','<p>Чаты останутся на этом устройстве. Для повторного входа понадобится тот же аккаунт Google.</p>'+btn('signout','Выйти','big'));
+  case 'signout':
+   stopNet();
+   try{await api('logout')}catch(e){if(e.status!==401){if(online)connectNet();throw e}}
+   disconnect();session=null;online=false;await persist();location.reload();return;
   case 'via':via=arg;return render();
   case 'host':return pair(via,'host',String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000));
   case 'joinCode':return sheet('Код подключения',`<form class="code"><label>${via}<span class="field"><input name="code" placeholder="6 цифр" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></span></label>${saveBtn('Подключиться')}</form>`);
   case 'confirm':return confirmPair();
   case 'stop':return disconnect();
-  case 'privacy':return sheet('Защита сообщений','<p>Профиль и история зашифрованы паролем на этом устройстве. После закрытия приложения хранилище открывается паролем.</p><p>Перед обменом сверяйте символы на обоих телефонах. Ник можно повторить. Для контактов используется ключ устройства.</p><p>Экспериментальная версия без независимого аудита. Не передавайте чувствительные данные.</p>');
+  case 'privacy':return sheet('Защита сообщений','<p>Чаты и сессия зашифрованы на этом устройстве и открываются автоматически. Защитите экран телефона кодом. В интернете связь имени и ключа подтверждает сервер.</p><p>Перед обменом сверяйте символы на обоих телефонах. Ник можно повторить. Для контактов используется ключ устройства.</p><p>Экспериментальная версия без независимого аудита. Не передавайте чувствительные данные.</p>');
   case 'help':if(online)return sheet('Поиск','<p>Введите точное имя из профиля собеседника. Подтверждение кодом не требуется.</p>');return sheet('Подключение','<p>Выберите одинаковый способ связи на двух телефонах. На первом создайте код и введите его на втором.</p><p>Разрешите доступ к устройствам поблизости или к локальной сети. Сверьте символы и нажмите «Совпадают» на обоих экранах.</p><p>Держите приложение открытым. Поддерживается одно соединение.</p>');
   case 'save':if(saved.includes(i))return sheet('Убрать контакт?',btn('remove:'+i,'Убрать из контактов','big miss'));
    saved.push(i);persist();tone('connect');return render();
@@ -107,7 +127,7 @@ async function act(route){
   case 'camera':case 'mute':case 'speaker':return toggleMedia(a);
   case 'flip':return flipCamera();
   case 'copyHandle':
-   if(navigator.clipboard)await navigator.clipboard.writeText('@'+me.user).catch(()=>{});
+   try{await navigator.clipboard.writeText('@'+me.user)}catch{return sheet('Моё имя','<p class="selectable">@'+esc(me.user)+'</p><p>Удерживайте имя, чтобы скопировать.</p>')}
    return toast('Скопировано: @'+me.user);
   default:if(Object.hasOwn(pages,a))go(route)
  }
@@ -131,6 +151,7 @@ root.onsubmit=async e=>{
  if(form.classList.contains('authorize'))return beginLogin(data);
  if(form.classList.contains('code'))return pair(via,'join',data.code);
  if(page==='chat'){
+  if(!enabled('messages'))return unavailable();
   const input=$('.compose input'),txt=input.value.trim();
   if(txt){input.value='';input.focus();await sendMessage(txt)}
   return
@@ -145,34 +166,30 @@ root.onsubmit=async e=>{
    me={...draft,name:data.name.trim()||user,user,bio:data.bio.trim()};
    await persist();shareProfile(link);syncPortraits();go('me',true);toast('Изменения сохранены');return
   }
-  salt=locked?.salt||base64(random(16));key=await vaultKey(data.pass,salt);
-  if(locked){
-   const state=await decrypt(key,locked.data);
-   ({identity:account,me,saved,people,chats,order,unread,calls,sounds,session,online=false}=state);
-   if(online)connectNet();
-  }else{
-   me={name:user,user,bio:''};account=await identity();await persist()
-  }
-  await keyIO('set',key);
-  go('chats',true);tone('connect');askNotifications()
+  if(!locked?.salt)return;
+  const previous=await vaultKey(data.pass,locked.salt);
+  const state=await decrypt(previous,locked.data);
+  await restoreVault(state,previous);
  }catch{error.textContent=locked?'Неверный пароль или данные недоступны':'Не удалось сохранить профиль. Проверьте доступ к хранилищу.'}
  finally{submit.disabled=false}
 };
 document.onkeydown=e=>{if(e.key==='Escape')backAction()};
+async function restoreVault(state,previous){
+ ({identity:account,me,saved,people,chats,order,unread,calls,sounds,session,online=false,binding,preferences={}}=state);
+ key=previous;salt=locked.salt;keyId=locked.keyId;
+ if(!keyId&&(window.Native?.vault||window.webkit?.messageHandlers?.system)){
+  await prepareKey();salt=undefined;
+  await persist();await keyIO('del')
+ }else if(!keyId&&salt)await keyIO('set',key);
+ enterMessenger(true)
+}
 vaultIO().then(async v=>{
  locked=v;
  if(locked){
-  const savedKey=await keyIO('get');
-  if(savedKey){
-   try{
-    const state=await decrypt(savedKey,locked.data);
-    salt=locked.salt;key=savedKey;
-    ({identity:account,me,saved,people,chats,order,unread,calls,sounds,session,online=false}=state);
-    if(online)connectNet();
-    go('chats',true);askNotifications();return
-   }catch{await keyIO('del')}
-  }
+  const previous=v.keyId?await deviceKey(v.keyId,'read'):await keyIO('get');
+  if(previous)return restoreVault(await decrypt(previous,v.data),previous);
+  if(!v.salt)throw Error('Missing local key')
  }
  render()
-}).catch(()=>{root.innerText='Не удалось открыть хранилище устройства.'});
+}).catch(()=>{root.innerText='Не удалось открыть чаты. Разблокируйте устройство и откройте приложение снова. Не удаляйте данные.'});
 

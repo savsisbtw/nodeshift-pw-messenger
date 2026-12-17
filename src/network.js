@@ -50,60 +50,67 @@ async function api(route,body={}){
  return result
 }
 function authScreen(){
- const alias=me?.user||login?.alias||'';
- if(login?.state&&!login.taken)return `<div class="scroll inset join"><img src="${mark}" width="78" height="78" alt=""><h2>Вход в браузере</h2><p>Выберите Google-аккаунт в браузере и вернитесь сюда. Пароль Google остаётся в браузере.</p>${btn('poll','Проверить вход','big primary')}${btn('cancelAuth','Отмена','big')}</div>`;
- return `<form class="scroll inset join authorize"><img src="${mark}" width="68" height="68" alt=""><h2>${login?.taken?'Имя занято':'Вход через Google'}</h2>
- <p>${login?.taken?'Выберите другой юзернейм.':'NodeShift откроет браузер. Для нового профиля выберите имя для поиска.'}</p>
- ${userField(alias)}<small>3–24 символа · латиница, цифры и _</small>
- ${!account&&!login?.taken?'<label>Пароль для чатов на этом телефоне<span class="field"><input type="password" name="pass" autocomplete="new-password" placeholder="Не короче 8 символов" required minlength="8"></span></label>':''}
- ${login?.taken?'':`<div class="captcha">${login?.image?`<img src="data:image/svg+xml;base64,${login.image}" alt="Пять цифр на картинке" width="185" height="65">`:'Проверка…'}${ic('refresh','rotate-ccw','Обновить картинку')}</div>
- <label>Цифры с картинки<span class="field"><input name="answer" pattern="[0-9]{5}" inputmode="numeric" maxlength="5" required></span></label>
+ const f=login;
+ if(f?.state&&!f.taken&&!f.needsName)return `<div class="scroll inset join waiting"><div class="motionMark">${I('globe',40)}</div><h2>Продолжите в браузере</h2><p>Выберите аккаунт Google и вернитесь сюда. Чаты откроются автоматически.</p>${btn('poll','Я уже вошёл','big primary')}${btn('cancelAuth','Отмена','skip')}</div>`;
+ const nameStep=f?.taken||f?.needsName;
+ const register=f?.intent==='register'||nameStep;
+ return `<div class="top">${back()}<span class="miniBrand">nodeshift.pw</span></div>
+ <form class="scroll inset authorize">
+ <h1>${f?.taken?'Имя занято':f?.needsName?'Выберите имя':register?'Регистрация':'Вход'}</h1>
+ <p class="authNote">${nameStep?'Выберите свободное имя, чтобы друзья могли найти вас.':register?'Придумайте имя для поиска. Затем подтвердите аккаунт через Google.':'В браузере выберите тот же аккаунт Google, с которым вы зарегистрировались.'}</p>
+ ${register?userField(f?.alias||'')+'<small>Начните с латинской буквы. Можно добавить цифры и знак _ · 3–24 символа</small>':''}
+ ${nameStep?'':`<div class="captchaRow"><div class="captcha">Проверка…${ic('refresh','rotate-ccw','Обновить картинку')}</div>
+ <label>Цифры с картинки<span class="field"><input name="answer" pattern="[0-9]{5}" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="5 цифр" required></span></label></div>
  <label class="agree"><input type="checkbox" required>Принимаю условия использования</label>
- <label class="agree"><input type="checkbox" required>Согласен на обработку данных для входа, поиска по нику и общения</label>
+ <label class="agree"><input type="checkbox" required>Согласен на обработку данных для входа, поиска и общения</label>
  ${btn('docs','Условия и конфиденциальность','skip')}`}
- ${saveBtn('Продолжить')}${btn('cancelAuth','Назад','skip')}</form>`
+ ${saveBtn(nameStep?'Создать профиль':'Продолжить с Google')}</form>`
 }
 async function captchaImage(){
  try{
-  const c=await api('captcha');if(page!=='auth'||login?.state)return;
-  login=c;const area=$('.captcha');if(area)area.innerHTML=`<img src="data:image/svg+xml;base64,${c.image}" width="185" height="65" alt="Пять цифр на картинке">`+ic('refresh','rotate-ccw','Обновить картинку')
+  const current=login,c=await api('captcha');if(page!=='auth'||login!==current||login?.state)return;
+  Object.assign(login,c);const area=$('.captcha');if(area)area.innerHTML=`<img src="data:image/svg+xml;base64,${c.image}" width="185" height="65" alt="Пять цифр на картинке">`+ic('refresh','rotate-ccw','Обновить картинку')
  }catch(e){toast(e.message)}
 }
-function startAuth(){
- login={};go('auth');captchaImage()
+function startAuth(intent='login'){
+ login={intent};go('auth');captchaImage()
 }
 function cancelAuth(){
- login=null;if(account)go('me',true);else go('join',true)
+ login=null;go('join',true)
 }
 async function beginLogin(data){
- const alias=data.user.toLowerCase().trim().replace(/^@/,'');
- if(!validAlias(alias))return toast('Начните имя с латинской буквы. Длина от 3 до 24.');
- if(login?.taken){login.alias=alias;login.taken=false;return checkLogin()}
+ const alias=(data.user||'').toLowerCase().trim().replace(/^@/,'');
+ if(data.user!==undefined&&!validAlias(alias))return toast('Начните имя с латинской буквы. Длина от 3 до 24.');
+ if(login?.taken||login?.needsName){Object.assign(login,{alias,taken:false,needsName:false});return checkLogin()}
  if(!login?.id)return captchaImage();
  const f=login;
+ if(f.starting)return;
+ f.starting=true;const submit=$('.authorize .primary');submit.disabled=true;
  try{
   const id=account||await identity(),verifier=hex(random(32));
   const challenge=hex(await subtle.digest('SHA-256',bytes(verifier)));
   const result=await api('oauth/start',{pub:id.pub,id:f.id,answer:data.answer,challenge,consent:'v2'});
   if(login!==f||page!=='auth')return;
-  login={...result,verifier,alias,id,pass:data.pass,until:Date.now()+300000};
+  login={...result,verifier,alias,id,until:Date.now()+300000};
   render();openExternal(API+'oauth/open?state='+login.state);setTimeout(checkLogin,1400)
  }catch(e){toast(e.message);if(e.status!==429)captchaImage()}
+ finally{f.starting=false;submit.disabled=false}
 }
 async function checkLogin(){
  const f=login;
- if(!f?.state||f.busy||f.taken||page!=='auth')return;
+ if(!f?.state||f.busy||f.taken||f.needsName||page!=='auth')return;
  if(Date.now()>f.until){cancelAuth();toast('Время входа истекло');return}
  f.busy=true;
  try{
-  const r=await api('oauth/finish',{state:f.state,verifier:f.verifier,alias:f.alias});
+  const r=await api('oauth/finish',{state:f.state,verifier:f.verifier,alias:f.alias,binding});
   if(login!==f||page!=='auth')return;
   if(r.wait){setTimeout(checkLogin,2400);return}
-  if(r.taken){f.taken=true;render();return}
+  if(r.taken||r.needsName){f.taken=r.taken;f.needsName=r.needsName;render();return}
   if(!account){
-   salt=base64(random(16));key=await vaultKey(f.pass,salt);account=f.id;me={name:r.alias,user:r.alias,bio:''}
+   await prepareKey();account=f.id;me={name:r.alias,user:r.alias,bio:''}
   }
-  me.user=r.alias;session=r;login=null;disconnect();online=true;await persist();await keyIO('set',key);askNotifications();go('chats',true);connectNet()
+  me.user=r.alias;session=r;binding=r.binding;login=null;disconnect();online=true;
+  await persist();enterMessenger()
  }catch(e){toast(e.message);if(login===f)cancelAuth()}finally{f.busy=false}
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkLogin();if(online&&!ws)connectNet()}});
@@ -116,7 +123,7 @@ function toggleMode(){
  if(!online&&!session)return startAuth();
  online=!online;
  if(online){disconnect();connectNet()}else{stopNet();via=BLE}
- persist();go(online?'chats':'near',true)
+ persist();go(online?'chats':'near',true);if(online)refreshSettings()
 }
 function modeButton(){
  const label=online?(ws?.ok?'Интернет':'Сеть…'):'Рядом';
@@ -130,6 +137,7 @@ function netPerson(pub,alias){
  Object.assign(people[i],{user:alias,net:alias,via:NET});return i
 }
 async function findUser(name){
+ if(!enabled('search'))return unavailable();
  const alias=name.toLowerCase().trim().replace(/^@/,'');
  try{
   const result=await api('find',{alias});
@@ -138,8 +146,8 @@ async function findUser(name){
  }catch(e){toast(e.message)}
 }
 function onlinePage(){
- return head('Поиск',ic('help','info','Как найти человека'))+`<div class="scroll inset"><form class="lookup">${userField('')}${saveBtn('Найти по нику')}</form>
- <p class="muted">Введите точный юзернейм. Для переписки и звонков код подключения не нужен.</p>
+ return head('Найти друга',ic('help','info','Как найти человека'))+`<div class="scroll inset"><form class="lookup">${userField('','Имя друга','mira')}${saveBtn('Найти')}</form>
+ <p class="muted hint">${esc(settings.hint)}</p>${shareName()}
  <h3>Контакты</h3>${saved.filter(i=>people[i].net).map(i=>btn('person:'+i,ava(people[i],50)+`<span class="copy">${rowName(i)}</span>`,'row')).join('')||'<p class="muted">Здесь будут сохранённые профили.</p>'}
  </div>`+nav('near')
 }
@@ -188,7 +196,7 @@ function connectNet(){
   const indicator=$('.mode');
   if(indicator){indicator.classList.remove('up');if(online){indicator.classList.add('connecting');indicator.lastChild.textContent='Сеть…'}}
   if(callState)endCall(false,'Связь прервалась');
-  if(e.code===4001){session=null;online=false;stopNet();persist();go('me',true);toast('Сеанс завершён. Повторите вход.');return}
+  if(e.code===4001){session=null;online=false;stopNet();persist();go('join',true);toast('Сеанс завершён. Повторите вход.');return}
   if(online)retryTimer=setTimeout(connectNet,2500+Math.random()*1200)
  }
 }

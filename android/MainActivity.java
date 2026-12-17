@@ -1,6 +1,14 @@
 package pw.nodeshift.messenger;
 
 import android.app.*;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import java.security.KeyStore;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -252,8 +260,46 @@ public final class MainActivity extends Activity {
     }
 
     public final class Bridge {
+        // Only the bundled WebView accesses this device-bound key.
+        @JavascriptInterface public synchronized String vault(String id, String action) {
+            if (id == null || !id.matches("[0-9a-f]{32}")) return "";
+            String alias = "nsmsg." + id;
+            try {
+                KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+                store.load(null);
+                android.content.SharedPreferences prefs = getSharedPreferences("vault", MODE_PRIVATE);
+                if ("delete".equals(action)) {
+                    store.deleteEntry(alias);
+                    prefs.edit().remove(id).commit();
+                    return "ok";
+                }
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                if ("create".equals(action) && !store.containsAlias(alias)) {
+                    KeyGenerator generator = KeyGenerator.getInstance("AES","AndroidKeyStore");
+                    generator.init(new KeyGenParameterSpec.Builder(alias,
+                        KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256).build());
+                    cipher.init(Cipher.ENCRYPT_MODE, generator.generateKey());
+                    byte[] key = new byte[32];
+                    new java.security.SecureRandom().nextBytes(key);
+                    String packet = Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP)
+                        + "." + Base64.encodeToString(cipher.doFinal(key), Base64.NO_WRAP);
+                    if (!prefs.edit().putString(id,packet).commit()) return "";
+                    return Base64.encodeToString(key,Base64.NO_WRAP);
+                }
+                if (!"read".equals(action)) return "";
+                String[] packet = prefs.getString(id,"").split("[.]");
+                if (packet.length != 2) return "";
+                SecretKey secret = (SecretKey) store.getKey(alias,null);
+                cipher.init(Cipher.DECRYPT_MODE,secret,new GCMParameterSpec(128,Base64.decode(packet[0],0)));
+                return Base64.encodeToString(cipher.doFinal(Base64.decode(packet[1],0)),Base64.NO_WRAP);
+            } catch (Exception unavailable) { return ""; }
+        }
+
         @JavascriptInterface public void open(String url) {
-            if (!url.matches("https://i[.]savsis[.]xyz/messenger/oauth/open[?]state=[a-f0-9]{48}") && !url.equals("https://nodeshift.space/")) return;
+            if (!url.matches("https://i[.]savsis[.]xyz/messenger/oauth/open[?]state=[a-f0-9]{48}") && !url.equals("https://nodeshift.space/") && !url.equals("https://nodeshift.pw/")) return;
             runOnUiThread(() -> {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
             });

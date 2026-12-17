@@ -9,7 +9,7 @@ for(let font of ['unbounded','manrope']){
  fonts+=css.replace(/url\(\.\/([^)]+)\)/,(_,f)=>'url(data:font/woff2;base64,'+fs.readFileSync(__dirname+'/'+path+f).toString('base64')+')')+'}\n';
  }}
 const icons={};
-for(const name of 'bell globe messages-square message-circle message-circle-more radio phone phone-incoming phone-outgoing phone-missed video video-off mic mic-off volume-2 volume-x user-round users-round search plus check check-check chevron-left chevron-right chevron-down arrow-right arrow-up arrow-left clock-3 lock-keyhole bluetooth bluetooth-connected wifi wifi-off eye eye-off pencil x square-pen camera image paperclip play pause shield-check contact-round rotate-ccw bookmark bookmark-check airplane plane at-sign headphones audio-lines info switch-camera maximize-2 send-horizontal circle-check circle-user-round'.replace('airplane ','').split(' ')){
+for(const name of 'copy bell globe messages-square message-circle message-circle-more radio phone phone-incoming phone-outgoing phone-missed video video-off mic mic-off volume-2 volume-x user-round users-round search plus check check-check chevron-left chevron-right chevron-down arrow-right arrow-up arrow-left clock-3 lock-keyhole bluetooth bluetooth-connected wifi wifi-off eye eye-off pencil x square-pen camera image paperclip play pause shield-check contact-round rotate-ccw bookmark bookmark-check airplane plane at-sign headphones audio-lines info switch-camera maximize-2 send-horizontal circle-check circle-user-round'.replace('airplane ','').split(' ')){
  const svg=read('node_modules/lucide-static/icons/'+name+'.svg');
  icons[name]=svg.slice(svg.indexOf('>',svg.indexOf('<svg'))+1,svg.indexOf('</svg>')).trim();
 }
@@ -35,7 +35,7 @@ function opusRuntime(){
 }
 
 const codec="const OpusScript=(()=>{const module={exports:{}},exports=module.exports;"+opusRuntime()+";const load=module.exports,require=()=>load,Buffer={from:arr=>Uint8Array.from(arr)};"+read(opus+'index.js')+";return module.exports})();";
-const code=['crypto','link','media','stream','network','docs','view','app'].map(n=>read('src/'+n+'.js')).join('\n');
+const code=['crypto','link','media','stream','updates','network','docs','view','app'].map(n=>read('src/'+n+'.js')).join('\n');
 const html=`<!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8">

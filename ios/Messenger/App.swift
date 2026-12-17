@@ -2,6 +2,7 @@ import AVFoundation
 import UIKit
 import UserNotifications
 import WebKit
+import Security
 
 @main
 @MainActor
@@ -91,11 +92,34 @@ final class MessengerController: UIViewController, WKNavigationDelegate, WKUIDel
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
               let info = message.body as? [String:String] else { return }
         if let text = info["url"], let url = URL(string: text), url.scheme == "https",
-           (text == "https://nodeshift.space/" || text.hasPrefix("https://i.savsis.xyz/messenger/oauth/open?state=")) {
+           (text == "https://nodeshift.space/" || text == "https://nodeshift.pw/" || text.hasPrefix("https://i.savsis.xyz/messenger/oauth/open?state=")) {
             UIApplication.shared.open(url)
             return
         }
         let action = info["action"] ?? ""
+        if action == "vault", let id = info["id"], let op = info["op"],
+           id.count == 32, id.allSatisfy({ $0.isHexDigit }) {
+            var query: [String:Any] = [kSecClass as String:kSecClassGenericPassword,
+                kSecAttrService as String:"pw.nodeshift.messenger.vault", kSecAttrAccount as String:id]
+            var result = ""
+            if op == "delete" {
+                if SecItemDelete(query as CFDictionary) == errSecSuccess { result = "ok" }
+            } else if op == "create" {
+                var seed = [UInt8](repeating: 0, count: 32)
+                if SecRandomCopyBytes(kSecRandomDefault, 32, &seed) == errSecSuccess {
+                    query[kSecValueData as String] = Data(seed)
+                    query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+                    if SecItemAdd(query as CFDictionary, nil) == errSecSuccess { result = Data(seed).base64EncodedString() }
+                }
+            } else if op == "read" {
+                query[kSecReturnData as String] = true
+                var item: CFTypeRef?
+                if SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+                   let key = item as? Data, key.count == 32 { result = key.base64EncodedString() }
+            }
+            (self.view as? WKWebView)?.evaluateJavaScript("window.vaultReply('\(id)','\(result)')", completionHandler:nil)
+            return
+        }
         if action == "audio" {
             let active = info["active"] == "1"
             let speaker = info["speaker"] != "0"

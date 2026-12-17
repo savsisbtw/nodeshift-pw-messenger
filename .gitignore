@@ -13,3 +13,6 @@ ios/Messenger/*.html
 *.key
 *.pub
 .env
+*.p12
+*.dpapi
+windows/app.ico

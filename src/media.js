@@ -37,6 +37,7 @@ function tone(type){
  })
 }
 function dial(i,video,incoming=false,cid=base64(random(16))){
+ if(!enabled(video?'video':'audio'))return unavailable();
  const route=people[i].via;
  if(!route||people[i].blocked||(route===NET&&!ws?.ok))return toast('Нет соединения с собеседником');
  if(route===BLE&&video)return toast('Для видео подключитесь по Wi-Fi или через интернет');

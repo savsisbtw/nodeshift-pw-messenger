@@ -269,3 +269,67 @@ button:disabled{opacity:.6}
 }
 
 
+
+/* Navigation keeps the tab bar still during live message refreshes. */
+.screen{animation:none}.screen.join.switching>.welcome{animation:none}
+.welcome,form.authorize,.firstChat{max-width:510px;width:100%;margin-inline:auto}
+.welcome{padding:clamp(20px,4vh,44px) clamp(22px,7vw,34px) 2px}
+.wordmark,.miniBrand{font:560 17px var(--display);letter-spacing:-.04em;display:flex;align-items:center;gap:12px}
+.welcomeBody{margin-block:auto;padding:clamp(26px,5vh,58px) 0}
+.welcomeBody h1{font-size:clamp(37px,11vw,61px);letter-spacing:-.045em;line-height:1.13;text-wrap:balance;overflow-wrap:anywhere}
+.welcomeBody p,.waiting p,.firstChat p,.hint,.authNote{font-size:16px;line-height:1.55;color:#b8bbc4;margin:16px 0}
+.welcomeBody p{margin-bottom:0;max-width:24em}
+.welcomeActions{margin:0;text-align:center}
+.welcomeActions small{display:block;margin:18px 0 0;font-size:13px}
+.welcomeActions .skip,.authorize .skip{font-size:14px;min-height:44px;margin:2px 0}
+.welcomeActions .big,.authorize .big,.firstChat .big{border-radius:18px;font-size:17px}
+.signal{height:clamp(78px,15vh,146px);display:flex;align-items:center;gap:clamp(4px,1.8vw,9px);margin-bottom:clamp(14px,3vh,30px)}
+.signal i{width:clamp(8px,2.9vw,14px);border-radius:8px;background:var(--ice);height:var(--h)}
+.waiting{justify-content:center;text-align:center;align-items:center}
+.motionMark,.firstGlyph{color:var(--ice);margin-bottom:21px}
+form.authorize{padding-top:12px;padding-bottom:24px}
+.authorize h1{flex:none;font-size:clamp(24px,7.3vw,34px)}
+.authorize .captcha{justify-content:space-between;margin:16px 0 0;max-width:265px}
+.authorize .captcha img{margin:0;object-fit:contain}
+.authorize label,.lookup label{font-size:15px;line-height:1.45}
+.authorize .agree{font-weight:550;margin-top:8px;min-height:44px}
+.authorize small:not([role]){margin-top:7px;font-size:13px}
+.authorize .big{flex:none;margin-top:5px}
+.authorize .big:disabled{opacity:.55}
+.miniBrand{font-size:15px}
+.firstChat{margin:auto;padding:16px 0}
+.firstChat h2{font-size:clamp(22px,6.6vw,29px)}
+.firstChat p{max-width:360px}
+.firstChat .skip{height:45px;font-size:15px}
+.firstChat .skip:last-child{color:var(--muted);font-size:14px}
+.shareName{border-block:1px solid var(--line);margin:24px 0 9px;width:100%;padding:16px 1px;gap:14px}
+.shareName>.copy{flex:1;text-align:left;overflow-wrap:anywhere}
+.shareName>svg{color:var(--ice);margin-right:5px}
+.hint{margin-bottom:0;font-size:15px}
+.selectable{user-select:text;-webkit-user-select:text}
+.serviceNote{margin:0 0 12px;color:var(--ice)}
+.stars,.scale{display:flex;justify-content:space-between;align-items:center;margin-top:16px}
+.stars button{font:550 16px var(--display);color:var(--ice)}
+.scale{margin:8px 0 18px}
+.sheet li{margin-block:12px}
+.history .bubble:last-child.out{transform-origin:bottom right}
+@media(max-height:690px){.welcome{padding-top:15px}.welcomeBody{padding:18px 0}.signal{height:60px;margin-bottom:12px}.welcomeBody h1{font-size:36px}.welcomeBody p{font-size:15px;margin-top:12px}.welcomeActions .big{min-height:48px}.welcomeActions small{margin-top:12px}.welcomeActions .skip{height:44px}.firstChat .shareName{margin-top:12px}.firstChat{padding:5px 0}.firstChat .firstGlyph{margin-bottom:7px}}
+@media(max-height:510px){.signal{display:none}.welcomeBody h1{font-size:28px}.welcomeBody h1 br{display:block}.wordmark img{width:32px;height:32px}}
+@media(prefers-reduced-motion:no-preference){
+ .signal i{animation:waveIn .75s calc(var(--i)*32ms) cubic-bezier(.22,.85,.23,1) backwards}
+ .welcomeBody h1,.welcomeBody p,.welcomeActions{animation:appear .38s cubic-bezier(.22,.8,.2,1) backwards}
+ .welcomeBody p{animation-delay:65ms}.welcomeActions{animation-delay:110ms}
+ .forward>.scroll{animation:slideIn .235s cubic-bezier(.18,.76,.25,1)}
+ .reverse>.scroll{animation:slideIn .19s cubic-bezier(.18,.76,.25,1);--offset:-16px}
+ .switching>.scroll{animation:appear .19s cubic-bezier(.2,.8,.28,1)}
+ .switching .tabs .on svg,.stars button:active{animation:tapIn .31s cubic-bezier(.2,.9,.3,1)}
+ .motionMark,.mode.connecting svg{animation:breathe 1.65s ease-in-out infinite}
+ .sheet{animation:sheetIn .25s cubic-bezier(.2,.85,.3,1)}
+ @keyframes sheetIn{from{transform:translateY(25%);opacity:.2}}
+ @keyframes waveIn{from{transform:scaleY(.08);opacity:.3}65%{transform:scaleY(1.09)}}
+ @keyframes slideIn{from{opacity:.3;transform:translateX(var(--offset,22px))}}
+ @keyframes tapIn{from{transform:scale(.8)}55%{transform:scale(1.12)}}
+ @keyframes breathe{50%{opacity:.48;transform:scale(.93)}}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+

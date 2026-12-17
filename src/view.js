@@ -18,7 +18,7 @@ function chatRow(i){
  return `<div class="row find" data-q="${esc(p.name)} ${p.user} ${esc(txt)}">${btn('person:'+i,ava(p,56,true),'face','Профиль '+p.name)}
  ${btn('chat:'+i,`<span class="copy"><b>${esc(p.name)}</b><small>${pending===true?I('clock-3',15)+' Отправка · ':out?'Вы: ':''}${media?I('image',15)+' ':''}${esc(txt)}</small></span><span class="meta"><time>${t}</time>${unread[i]?'<em>'+unread[i]+'</em>':markIcon}</span>`,'rowbody')}</div>`
 }
-const userField=value=>`<label>Юзернейм<span class="field"><span>@</span><input name="user" aria-label="Юзернейм" value="${esc(value)}" placeholder="ваше_имя" maxlength="24" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" required></span></label>`;
+const userField=(value,title='Имя для поиска',example='alex_01')=>`<label>${title}<span class="field"><span>@</span><input name="user" aria-label="${title}" value="${esc(value)}" placeholder="${example}" maxlength="24" autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" required></span></label>`;
 const saveBtn=t=>`<small role="alert"></small><button class="primary big">${t}${I('arrow-right',20)}</button>`;
 function editor(d=draft){
  return `<div class="top">${back()}<h2>Мой профиль</h2></div><form class="scroll editor"><div class="cover">${photo(d.cover,'Обложка')}<div>${ic('banner','camera','Изменить баннер')}</div></div>
@@ -33,19 +33,23 @@ function photo(pic,alt,c=''){
  return `<span role="img" aria-label="${esc(alt)}" class="photo ${c}" ${style}>${style?'':c==='banner'?'':esc(Array.from(alt||'?')[0].toUpperCase())}</span>`
 }
 function join(){
- if(!locked&&!localJoin)return `<div class="scroll inset join welcome"><img alt="NodeShift" src="${mark}" width="88" height="88"><h1>nodeshift.pw</h1><p>Общайтесь через интернет или напрямую, когда вы рядом.</p><div class="welcomeActions">${btn('auth','Войти через Google '+I('arrow-right'),'big primary')}${btn('local',I('bluetooth')+'Без интернета','big')}${btn('docs','Условия и конфиденциальность','skip')}</div></div>`;
-
- return `<form class="scroll inset join"><img alt="NodeShift" src="${mark}" width="88" height="88"><h1>nodeshift.pw</h1>
- <p>${locked?'Введите пароль, чтобы открыть чаты.':'Для общения рядом.<br>Даже без интернета.'}</p>
- ${locked?'':userField('')}
- <label>${locked?'Пароль':'Придумайте пароль'}<span class="field"><input type="password" name="pass" autocomplete="${locked?'current-password':'new-password'}" placeholder="Минимум 8 символов" required minlength="8"></span></label>
- ${locked?'':'<small>Профиль и чаты хранятся на телефоне. Восстановить их без пароля нельзя.</small>'}
- ${saveBtn(locked?'Открыть':'Создать профиль')}${locked?'':btn('cancelAuth','Назад','skip')}${btn('docs','Условия и конфиденциальность','skip')}</form>`
+ if(locked&&!account)return `<form class="scroll inset join"><img alt="" src="${mark}" width="72" height="72"><h1>Откройте чаты</h1>
+ <p>Один раз введите прежний пароль, чтобы сохранить переписку на этом устройстве.</p>
+ <label>Прежний пароль<span class="field"><input type="password" name="pass" autocomplete="current-password" required minlength="8"></span></label>${saveBtn('Продолжить')}</form>`;
+ return `<div class="scroll welcome inset">
+ <div class="wordmark"><img alt="" src="${mark}" width="42" height="42">nodeshift.pw</div>
+ <div class="welcomeBody"><div class="signal" aria-hidden="true">${[10,22,32,17,38,61,44,26,52,80,54,32,41,20,10].map((h,i)=>`<i style="--h:${h}%;--i:${i}"></i>`).join('')}</div>
+ <h1>${account?'Снова<br>на связи':'Всегда<br>на связи'}</h1><p>${account?'Войдите с прежним аккаунтом Google, чтобы открыть чаты на этом устройстве.':esc(settings.intro)}</p></div>
+ <div class="welcomeActions">${btn('auth','Войти '+I('arrow-right'),'big primary')}${account?'':btn('register','Зарегистрироваться','big')}
+ <small>Через Google · Без номера телефона</small>${btn('docs','Условия и конфиденциальность','skip')}</div></div>`
+}
+function shareName(){
+ return btn('copyHandle',ava(me,44)+`<span class="copy"><small>Моё имя для поиска</small><b>@${esc(me.user)}</b></span>`+I('copy',19),'shareName','Скопировать моё имя')
 }
 function chatsPage(){
- return head('Чаты',modeButton()+ic('contacts','users-round','Контакты')+ic('new','square-pen','Написать','round primary'))+
- `<div class="scroll inset">${order.length?search('Поиск по чатам'):''}<div class="list">${order.map(chatRow).join('')}</div>
- ${!order.length&&online?`<div class="intro">${I('search',46)}<h2>Первый разговор</h2><p>Найдите собеседника по @имени, чтобы написать или позвонить.</p>${btn('near','Найти по нику','big primary')}</div>`:!order.length?`<div class="intro">${I('radio',54)}<h2>${link?.i!=null?'Связь установлена':'Первый разговор'}</h2><p>${link?.i!=null?'Напишите @'+people[link.i].user:'Откройте «Рядом» на двух телефонах. Один создаёт код, второй его вводит.'}</p>${btn(link?.i!=null?'chat:'+link.i:'near',link?.i!=null?'Написать':'Подключиться','big primary')}</div>`:''}
+ return head('Чаты',modeButton()+ic('contacts','users-round','Контакты')+ic(online?'near':'new','square-pen','Написать','round primary'))+
+ `<div class="scroll inset"><p class="serviceNote" ${settings.notice?'':'hidden'}>${esc(settings.notice)}</p>${order.length?search('Поиск по чатам'):''}<div class="list">${order.map(chatRow).join('')}</div>
+ ${!order.length&&online?`<div class="firstChat"><div class="firstGlyph">${I('message-circle-more',42)}</div><h2>Кому напишем?</h2><p>Найдите друга по имени или отправьте ему своё. Из чата можно сразу позвонить.</p>${btn('near',I('search',20)+' Найти друга','big primary')}${shareName()}${btn('mode',I('bluetooth',19)+' Подключиться рядом','skip')}${btn('guide','Как это работает?','skip')}</div>`:!order.length?`<div class="intro">${I('radio',54)}<h2>${link?.i!=null?'Связь установлена':'Первый разговор'}</h2><p>${link?.i!=null?'Напишите @'+people[link.i].user:'Откройте «Рядом» на двух телефонах. Один создаёт код, второй его вводит.'}</p>${btn(link?.i!=null?'chat:'+link.i:'near',link?.i!=null?'Написать':'Подключиться','big primary')}</div>`:''}
  <p class="empty" hidden>Ничего не найдено</p></div>`+nav('chats')
 }
 function nearby(){
@@ -55,7 +59,7 @@ function nearby(){
  ${btn('me',ava(me,72),'pin self','Мой профиль')}
  ${ready?btn('person:'+i,ava(p,54),'pin pin0',p.name):''}</div>`;
  const controls=`<div class="pick">${[WIFI,BLE].map(v=>btn('via:'+v,I(device(v),18)+v,via===v?'primary':'')).join('')}</div>
- <p>${via===WIFI?'Для чата, фото и звонков подключитесь к одной сети Wi-Fi. Интернет не нужен.':'Для переписки включите Bluetooth на обоих телефонах и держите приложение открытым.'}</p>
+ <p>${via===WIFI?'Для чата, фото и звонков подключитесь к одной сети Wi-Fi. Интернет не нужен.':'Включите Bluetooth на двух телефонах. Создайте код здесь и введите его на втором телефоне.'}</p>
  ${btn('host','Создать код','big primary')}${btn('joinCode','Ввести код','big')}`;
  let body=controls;
  if(ready)body=`<h3>На связи</h3>${btn('person:'+i,ava(p,50)+`<span class="copy">${rowName(i)}</span><span class="via">${I(device(l.via),17)}${l.via}</span>`,'row')}${btn('chat:'+i,'Написать','big primary')}`;
@@ -65,7 +69,7 @@ function nearby(){
 }
 function contacts(){
  const ids=page==='new'?[...new Set([...saved,...people.map((_,i)=>i)])]:saved;
- return `<div class="top">${back()}<h2>${page==='new'?'Новый чат':'Контакты'}</h2>${ic('near','radio','Люди рядом','plain')}</div><div class="scroll inset">${search('Имя или @юзернейм')}${ids.map(i=>`<div class="find" data-q="${esc(people[i].name)} @${people[i].user}">${btn((page==='new'?'chat:':'person:')+i,ava(people[i],50,true)+`<span class="copy">${rowName(i)}</span>`+I('chevron-right',18),'row')}</div>`).join('')}<p class="empty" ${ids.length?'hidden':''}>Здесь пока никого нет</p>${line('near','radio','Подключиться рядом')}</div>`
+ return `<div class="top">${back()}<h2>${page==='new'?'Новый чат':'Контакты'}</h2>${ic('near','radio','Люди рядом','plain')}</div><div class="scroll inset">${search('Имя или @юзернейм')}${ids.map(i=>`<div class="find" data-q="${esc(people[i].name)} @${people[i].user}">${btn((page==='new'?'chat:':'person:')+i,ava(people[i],50,true)+`<span class="copy">${rowName(i)}</span>`+I('chevron-right',18),'row')}</div>`).join('')}<p class="empty" ${ids.length?'hidden':''}>Здесь пока никого нет</p>${line('near',online?'search':'radio',online?'Найти друга':'Подключиться рядом')}</div>`
 }
 function profile(own=false){
  const i=index,p=own?me:people[i],has=saved.includes(i);
@@ -73,7 +77,7 @@ function profile(own=false){
  return `<div class="scroll profile"><div class="cover">${photo(p.cover,'Баннер','banner')}<div>${own?ic('edit','pencil','Изменить профиль'):ic('back','chevron-left','Назад')}</div></div>
  ${ava(p,108)}<h2>${esc(p.name)}</h2>${own?btn('copyHandle','@'+esc(p.user),'handle copyable','Скопировать юзернейм'):`<div class="handle">@${esc(p.user)}</div>`}
  <p>${esc(p.bio)}</p><div class="inset">
- ${own?line('contacts','users-round','Контакты',saved.length)+line('sounds',sounds?'volume-2':'volume-x','Звуки',sounds?'Вкл':'Выкл')+line('privacy','shield-check','Защита сообщений')+line('notifications','bell','Уведомления')+line('docs','info','Условия и данные')+line('mode','globe',online?'Перейти на Bluetooth':session?'Перейти в интернет':'Войти через Google')+line('lock','lock-keyhole','Заблокировать')+(session?line('logout','user-round','Выйти из сети'):'')+line('erase','x',session?'Удалить аккаунт':'Удалить локальный профиль'):
+ ${own?line('contacts','users-round','Контакты',saved.length)+line('sounds',sounds?'volume-2':'volume-x','Звуки',sounds?'Вкл':'Выкл')+line('privacy','shield-check','Защита сообщений')+line('notifications','bell','Уведомления')+line('docs','info','Условия и данные')+line('mode','globe',online?'Перейти на Bluetooth':session?'Перейти в интернет':'Войти через Google')+line('guide','info','Как пользоваться')+line('updates','rotate-ccw','Обновления',VERSION)+line('logout','user-round','Выйти из аккаунта')+line('erase','x',session?'Удалить аккаунт':'Удалить локальный профиль'):
  `<div class="actions">${action('chat','message-circle','Написать')}${action('audio','phone','Звонок')}${action('video','video','Видео')}</div>
  ${line('save:'+i,has?'bookmark-check':'bookmark',has?'В контактах':'Сохранить контакт')+(p.net&&session?line('block:'+i,'user-round',p.blocked?'Разблокировать':'Заблокировать'):'')+line('near',p.via?device(p.via):'wifi-off','Связь',p.via||'Вне зоны')+line('privacy','lock-keyhole','Защита сообщений')}`}</div></div>${own?nav('me'):''}`
 }
@@ -87,7 +91,7 @@ function chat(){
  ${ic('audio:'+i,'phone','Позвонить','plain')+ic('video:'+i,'video','Видеозвонок','plain',24)}</div>
  <div class="scroll thread">${btn('privacy',I('lock-keyhole',14)+'Сквозное шифрование','lock')}<div class="history">${chats[i].map(bubble).join('')}</div></div>
  ${!p.via&&!(online&&p.net)?btn('near','В очереди до подключения · Рядом','note'):''}
- <form class="compose">${ic('attach','plus','Добавить фото')}<input placeholder="Сообщение" aria-label="Сообщение" autocomplete="off" maxlength="800" enterkeyhint="send"><button aria-label="Отправить" class="round primary">${I('arrow-up')}</button></form>`
+ <form class="compose">${ic('attach','plus','Добавить фото')}<input placeholder="Сообщение" aria-label="Сообщение" autocomplete="off" maxlength="${settings.messageLimit}" enterkeyhint="send"><button aria-label="Отправить" class="round primary">${I('arrow-up')}</button></form>`
 }
 function callBtn(a,k,label,cls='round',w=25){
  return `<div class="callCtl">${ic(a,k,label,cls,w)}<span>${label}</span></div>`

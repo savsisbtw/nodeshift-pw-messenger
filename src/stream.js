@@ -64,12 +64,12 @@ async function startStream(c){
   c.sendingFrame=true;
   try{
    const canvas=c.canvas??=document.createElement('canvas');
-   const w=280,h=Math.round(w*v.videoHeight/v.videoWidth);
+   const w=settings.video.width,h=Math.round(w*v.videoHeight/v.videoWidth);
    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
    canvas.getContext('2d').drawImage(v,0,0,w,h);
-   callPacket(c,{type:'frame',data:canvas.toDataURL('image/jpeg',.46)})
+   callPacket(c,{type:'frame',data:canvas.toDataURL('image/jpeg',settings.video.quality)})
   }finally{c.sendingFrame=false}
- },160);
+ },settings.video.interval);
  clearTimeout(c.timeout);c.since=Date.now();c.last=Date.now();tone('connect');render();
  c.watch=setInterval(()=>{
   if(c.ac&&c.ac.state!=='running')c.ac.resume().catch(()=>{});

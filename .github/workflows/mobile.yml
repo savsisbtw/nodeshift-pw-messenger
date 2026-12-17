@@ -50,6 +50,9 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
       - run: bash android/build.sh
+        env:
+          NS_ANDROID_P12: ${{ secrets.NS_ANDROID_P12 }}
+          NS_ANDROID_PASS: ${{ secrets.NS_ANDROID_PASS }}
       - uses: actions/upload-artifact@v4
         with:
           name: nodeshift-pw-android

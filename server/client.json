@@ -1,0 +1,12 @@
+{
+ "revision": 1,
+ "build": 10,
+ "version": "0.4.0",
+ "notes": ["Вход через Google без отдельного пароля", "Быстрый поиск по имени и подсказки для связи рядом", "Настройки обновлений и оценка версии"],
+ "intro": "Пишите и звоните через интернет. Если вы рядом, общайтесь напрямую по Bluetooth или Wi-Fi.",
+ "hint": "Введите имя друга после @. Код для знакомства не нужен.",
+ "notice": "",
+ "features": {"search":true,"messages":true,"contacts":true,"audio":true,"video":true,"photos":true,"profile":true,"ble":true,"wifi":true,"feedback":true},
+ "video": {"width":280,"quality":0.46,"interval":160},
+ "messageLimit":800
+}

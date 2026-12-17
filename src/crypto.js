@@ -68,10 +68,35 @@ function keyIO(op,value){
   }catch{resolve(null)}
  })
 }
+let keyId,binding,preferences={};
+const keyRequests=new Map();
+if(typeof window!=='undefined')window.vaultReply=(id,value)=>{keyRequests.get(id)?.(value);keyRequests.delete(id)};
+async function deviceSecret(id,op){
+ if(window.Native?.vault)return window.Native.vault(id,op);
+ if(window.webkit?.messageHandlers?.system)return new Promise(resolve=>{
+  const timer=setTimeout(()=>window.vaultReply(id,''),5000);
+  keyRequests.set(id,value=>{clearTimeout(timer);resolve(value)});
+  window.webkit.messageHandlers.system.postMessage({action:'vault',op,id})
+ });
+}
+async function deviceKey(id,op){
+ const secret=await deviceSecret(id,op);
+ if(!secret||decode(secret).length!==32)throw Error('Разблокируйте устройство и повторите вход');
+ return subtle.importKey('raw',decode(secret),'AES-GCM',false,['encrypt','decrypt'])
+}
+async function prepareKey(){
+ if(window.Native?.vault||window.webkit?.messageHandlers?.system){
+  const id=hex(random(16));
+  key=await deviceKey(id,'create');keyId=id
+ }else{
+  key=await subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  if(!await keyIO('set',key))throw Error('Не удалось сохранить вход на устройстве')
+ }
+}
 let key,salt,locked,persistence=Promise.resolve();
 function persist(){
- const snapshot={identity:account,me,saved,people:people.map(({via,...p})=>p),chats,order,unread,calls,sounds,session,online};
- persistence=persistence.catch(()=>{}).then(async()=>vaultIO({salt,data:await encrypt(key,snapshot)}));
+ const snapshot={identity:account,preferences,binding,me,saved,people:people.map(({via,...p})=>p),chats,order,unread,calls,sounds,session,online};
+ persistence=persistence.catch(()=>{}).then(async()=>vaultIO({salt,keyId,data:await encrypt(key,snapshot)}));
  persistence.catch(()=>toast('Не удалось сохранить данные на устройстве'));
  return persistence
 }

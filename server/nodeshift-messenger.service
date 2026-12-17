@@ -1,0 +1,31 @@
+[Unit]
+Description=NodeShift messenger
+After=network.target
+
+[Service]
+User=nsmsg
+Group=nsmsg
+WorkingDirectory=/opt/nodeshift-messenger
+ExecStart=/usr/bin/node main.cjs
+Environment=DB_FILE=/var/lib/nodeshift-messenger/data.sqlite
+Environment=SSO_PUBLIC_KEY=/opt/nodeshift-messenger/sso.pub
+Restart=on-failure
+RestartSec=5
+StateDirectory=nodeshift-messenger
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=220M
+CPUQuota=35%
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target
