@@ -16,3 +16,4 @@ ios/Messenger/*.html
 *.p12
 *.dpapi
 windows/app.ico
+server/releases/

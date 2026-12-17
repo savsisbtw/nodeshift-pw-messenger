@@ -3,6 +3,7 @@ const http=require('node:http'),fs=require('node:fs'),crypto=require('node:crypt
 const {DatabaseSync}=require('node:sqlite');
 const {WebSocketServer}=require('ws');
 const captcha=require('svg-captcha');
+const release=require('./release.cjs');
 const origin='https://i.savsis.xyz/messenger';
 const host='sso.nodeshift.space';
 const path='/messenger/';
@@ -61,6 +62,12 @@ function createService(dbFile,key){
    const slow=()=>err('Слишком много попыток. Попробуйте позже.',429);
    if(route==='health')return reply(200,{service:'nodeshift.pw',version:'0.4.0',online:sessions.size});
    if(!rate('api'+ip,600))return slow();
+   if(route==='release'&&req.method==='GET')return reply(200,release.manifest());
+   if(route.startsWith('download/')){
+    if(!rate('download'+ip,24))return slow();
+    if(!release.download(route.slice(9),req,res))return err('Сборка недоступна',404);
+    return
+   }
    if(route==='oauth/open'&&req.method==='GET'){
     const state=q.get('state'),f=flows.get(state);
     if(!f||f.cookie||f.until<Date.now())return err('Начните вход заново');
@@ -149,7 +156,7 @@ function createService(dbFile,key){
  });
  function blocked(a,b){return !!query('SELECT 1 FROM blocks WHERE (owner=? AND sender=?) OR (owner=? AND sender=?)').get(a,b,b,a)}
  const wss=new WebSocketServer({noServer:true,maxPayload:1000000,perMessageDeflate:false});
- const log=(...a)=>{if(require.main===module)console.log(new Date().toISOString(),...a)};
+ const log=(...a)=>{if(require.main===module&&process.env.NS_DEBUG==='1')console.log(new Date().toISOString(),...a)};
  server.on('upgrade',(req,socket,head)=>{
   socket.on('error',()=>{});
   const ip=req.headers['x-real-ip']||req.socket.remoteAddress||'';

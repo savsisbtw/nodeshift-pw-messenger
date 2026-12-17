@@ -1,0 +1,33 @@
+const fs=require('node:fs');
+const read=f=>fs.readFileSync(f,'utf8');
+const data=(mime,file)=>'data:'+mime+';base64,'+fs.readFileSync(file).toString('base64');
+const client=read('dist/nodeshift.pw.html');
+const fonts=client.match(/@font-face\s*{[^}]*}/g).join('\n');
+const legal=new Function(read('src/docs.js')+'\nreturn legal')();
+const logo=data('image/svg+xml','assets/mark.svg');
+const git='https://github.com/savsisbtw/nodeshift-pw-messenger';
+const downloadRoot='https://i.savsis.xyz/messenger/download/';
+const icon=n=>read('node_modules/lucide-static/icons/'+n+'.svg').replace(/^[\s\S]*?<svg/,'<svg aria-hidden="true"');
+const template=read('web/index.html');
+const values={logo,git,legal,fonts,downloadRoot,arrow:icon('arrow-up-right'),download:icon('download'),chat:data('image/png','web/chat.png')};
+const result=template.replace(/\{\{(\w+)\}\}/g,(_,name)=>values[name]);
+const license=client.slice(client.lastIndexOf('<!--'));
+fs.writeFileSync('dist/index.html',result+'\n'+license);
+const dir='dist/site';
+const asset='messenger-040';
+const dest=dir+'/'+asset;
+fs.mkdirSync(dest,{recursive:true});
+fs.copyFileSync('assets/mark.svg',dest+'/mark.svg');
+fs.copyFileSync('web/chat.png',dest+'/chat.png');
+let serial=0;
+const page=result.replace(/<style>([\s\S]+?)<\/style>/,(_,css)=>{
+ const external=css.replace(/data:font\/woff2;base64,([A-Za-z0-9+\/=]+)/g,(_,src)=>{
+  const name='font-'+(++serial)+'.woff2';
+  fs.writeFileSync(dest+'/'+name,Buffer.from(src,'base64'));
+  return name;
+ });
+ if(serial!==4)throw Error('Missing styles');
+ fs.writeFileSync(dest+'/site.css',external);
+ return '<link rel="stylesheet" href="./'+asset+'/site.css">';
+}).replaceAll(logo,'./'+asset+'/mark.svg').replaceAll(values.chat,'./'+asset+'/chat.png');
+fs.writeFileSync(dir+'/index.html',page+'\n'+license);

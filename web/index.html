@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nodeshift.pw — мессенджер для Android и iPhone</title>
+<meta name="description" content="Чаты и звонки через интернет, Bluetooth и локальную сеть Wi-Fi. Тестовая версия для Android и iOS.">
+<link rel="icon" href="{{logo}}">
+<style>
+{{fonts}}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f6f7fa;--ice:#b6d2ff;--muted:#b3b6be;--line:#313338;--display:'Unbounded Variable',sans-serif}
+body{margin:auto;padding:0 clamp(22px,6vw,92px);max-width:1390px;background:#111214;color:var(--ink);font:550 16px/1.6 'Manrope Variable',sans-serif}
+a{display:inline-flex;align-items:center;text-decoration:none;gap:6px;color:inherit;min-height:44px}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--ice);outline-offset:5px}
+a:hover,summary:hover{color:var(--ice)}
+header,footer,.logo,nav{display:flex;align-items:center;justify-content:space-between}
+header{height:94px;border-bottom:1px solid var(--line)}
+.logo{gap:13px;font:580 19px var(--display);letter-spacing:-.4px}
+nav{gap:36px;font-size:15px}
+a svg{width:18px;height:18px}
+main{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:4vw;padding:clamp(50px,7vh,110px) 0}
+h1{font:550 clamp(42px,5.10vw,76px)/1.14 var(--display);letter-spacing:-.036em;margin:0 0 25px}
+h1 span{display:block;color:var(--ice)}
+.lead{font-size:clamp(17px,1.52vw,20px);color:var(--muted);max-width:29em;margin:0;text-wrap:pretty}
+.actions{display:flex;align-items:center;gap:20px;margin-top:35px}
+.primary{min-height:58px;background:var(--ice);border-radius:18px;font-weight:800;justify-content:center;gap:14px;padding:0 25px;color:#101722}
+.primary:hover{background:#d0e2ff;color:#0b0c0e}
+.version,small{font-size:14px;color:var(--muted)}
+small{display:block;margin-top:15px;max-width:440px}
+figure{margin:0 auto;width:clamp(265px,24vw,345px);background:#131416;overflow:hidden;border-radius:38px;border:6px solid #060607;outline:1px solid #4f525a}
+figure img{display:block;width:100%;height:auto}
+.device{height:23px;background:#131416;display:grid;place-items:center}
+.device:before{content:"";width:31%;height:4px;background:#eee;border-radius:4px}
+.device.top{height:28px}
+.device.top:before{width:25%;background:#030303;height:18px;border-radius:12px}
+section{border-top:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:84px;font:510 clamp(16px,1.65vw,22px) var(--display);letter-spacing:-.02em;gap:20px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';font:400 28px var(--display);color:var(--ice)}
+details[open] summary:after{content:'−'}
+article{max-width:760px;padding:0 0 24px;color:var(--muted);line-height:1.72}
+h3{margin:24px 0 8px;color:var(--ink);font-size:19px}
+article p{margin:8px 0 18px}
+footer{padding:21px 0;border-top:1px solid var(--line);font-size:14px;color:var(--muted);gap:14px}
+@media(min-width:851px) and (prefers-reduced-motion:no-preference){figure{animation:rise .52s cubic-bezier(.2,.8,.2,1)}.primary{transition:background .16s,transform .16s}.primary:active{transform:scale(.97)}@keyframes rise{from{transform:translateY(12px);opacity:0}}}
+@media(max-width:850px){header{height:77px}.logo{font-size:16px;gap:9px}.logo img{width:35px;height:35px}nav{font-size:14px}nav a:first-child{display:none}main{display:flex;flex-direction:column;align-items:stretch;gap:46px;padding:54px 0}main>div{max-width:560px;margin:0 auto}h1{font-size:clamp(30px,8.40vw,59px);margin-bottom:20px}.actions{margin-top:27px;gap:12px;flex-wrap:wrap}.primary{padding:0 18px;min-height:53px}figure{width:min(310px,95%)}summary{min-height:74px}footer{flex-wrap:wrap}small{font-size:13px}}
+@media(max-width:365px){body{padding:0 16px}.logo{font-size:14px}.version{display:none}}
+.actions{flex-wrap:wrap;gap:12px}
+.secondary{background:#242629;min-height:58px;padding:0 20px;border-radius:18px;font-weight:700;gap:10px}
+@media(max-width:540px){.actions{display:grid;grid-template-columns:1fr 1fr}.actions .primary{grid-column:span 2}.secondary{justify-content:center;min-height:52px;padding:0 10px;font-size:15px}}
+</style></head>
+<body>
+<header><div class="logo"><img width="42" height="42" src="{{logo}}" alt="">nodeshift.pw</div>
+<nav><a href="#how">Как работает</a><a href="{{git}}">GitHub {{arrow}}</a></nav></header>
+<main>
+<div>
+<h1>На связи.<span>Даже без сети.</span></h1>
+<p class="lead">Пишите и звоните по интернету. Когда вы рядом, переключайтесь на Bluetooth или общую сеть Wi-Fi. Номер телефона не нужен.</p>
+<div class="actions">
+<a class="primary" href="{{downloadRoot}}android">{{download}} Android</a>
+<a class="secondary" href="{{downloadRoot}}ios">{{download}} iPhone</a>
+<a class="secondary" href="{{downloadRoot}}windows">{{download}} Windows</a>
+</div>
+<small>Бета 0.4.0 · Android 8+ · iOS 16+ · Windows<br>Для установки IPA на iPhone нужна своя подпись. Версия Windows поддерживает связь через интернет.</small>
+</div>
+<figure><div class="device top"></div><img src="{{chat}}" width="750" height="1536" alt="Пример чата с Мирой. В сообщении фотография горного озера, друзья договариваются перейти на Bluetooth."><div class="device"></div></figure>
+</main>
+<section id="how">
+<details><summary>Как выбрать способ связи</summary>
+<article><h3>Через интернет</h3><p>Войдите через Google в браузере с помощью NodeShift. Найдите собеседника по точному @имени. Можно писать, отправлять фото, звонить с видео или без. Код для добавления контакта не нужен.</p>
+<h3>Рядом</h3><p>Для первого входа нужен интернет. Затем нажмите «Интернет» вверху списка чатов, чтобы перейти в режим «Рядом». Выберите один способ связи на обоих телефонах, создайте код на одном и введите на другом. Сверьте символы перед подключением.</p>
+<p>Bluetooth подходит для переписки поблизости. Голосовая связь через Bluetooth экспериментальная. Для фотографий и видеозвонков без интернета подключитесь к одной сети Wi-Fi.</p>
+<h3>Что важно в бета-версии</h3><p>Для звонков оставляйте оба приложения открытыми. История остаётся на устройстве. Приложение запоминает вход на устройстве. Защитите экран телефона кодом. Сборки Android до версии 0.4.0 имеют другую подпись. Удаление прежней версии сотрёт историю.</p></article></details>
+</section>
+<section id="privacy"><details><summary>Конфиденциальность и условия</summary><article>{{legal}}</article></details></section>
+<footer><span>nodeshift.pw</span><a href="https://nodeshift.space/">NodeShift {{arrow}}</a></footer>
+</body></html>
