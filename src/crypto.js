@@ -94,9 +94,15 @@ async function prepareKey(){
  }
 }
 let key,salt,locked,persistence=Promise.resolve();
+let scheduled=false;
 function persist(){
- const snapshot={identity:account,preferences,binding,me,saved,people:people.map(({via,...p})=>p),chats,order,unread,calls,sounds,session,online};
- persistence=persistence.catch(()=>{}).then(async()=>vaultIO({salt,keyId,data:await encrypt(key,snapshot)}));
+ if(scheduled)return persistence;
+ scheduled=true;
+ persistence=persistence.catch(()=>{}).then(async()=>{
+  scheduled=false;
+  const snapshot={identity:account,preferences,binding,me,saved,people:people.map(({via,...p})=>p),chats,order,unread,calls,sounds,session,online};
+  await vaultIO({salt,keyId,data:await encrypt(key,snapshot)})
+ });
  persistence.catch(()=>toast('Не удалось сохранить данные на устройстве'));
  return persistence
 }

@@ -1,6 +1,6 @@
-const BUILD=10,VERSION='0.4.0';
-const featureList=['messages','search','contacts','audio','video','photos','profile','ble','wifi','feedback'];
-const defaults={build:BUILD,version:VERSION,revision:0,features:{},messageLimit:800,video:{width:280,quality:.46,interval:160},intro:'Пишите и звоните через интернет. Если вы рядом, общайтесь напрямую по Bluetooth или Wi-Fi.',hint:'Введите имя друга после @. Код для знакомства не нужен.',notice:'',notes:['Вход без отдельного пароля','Подсказки для поиска друзей и подключения рядом','Управление обновлениями в профиле']};
+const BUILD=11,VERSION='0.5.0';
+const featureList=['messages','search','contacts','audio','video','photos','profile','ble','wifi','mesh','feedback'];
+const defaults={build:BUILD,version:VERSION,revision:0,features:{},messageLimit:800,video:{width:280,quality:.46,interval:160},intro:'Пишите и звоните через интернет. Если вы рядом, общайтесь напрямую по Bluetooth или Wi-Fi.',hint:'Введите имя друга после @. Код для знакомства не нужен.',notice:'',notes:['Google Nearby для связи с соседями','Mesh для передачи зашифрованных сообщений через другие телефоны','Голос по Bluetooth и экономия заряда']};
 const enabled=name=>settings.features[name]!==false;
 function validateSettings(raw){
  const value={...defaults,features:{},video:{...defaults.video}};

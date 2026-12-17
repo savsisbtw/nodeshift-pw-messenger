@@ -11,19 +11,47 @@ final class Radio: NSObject, WKScriptMessageHandler, CBCentralManagerDelegate, C
     private var client: CBCentral?
     private var outgoing: CBMutableCharacteristic?
     private var incoming: CBCharacteristic?
+    private var writes = [Data]()
+    private let bufferLimit = 15
+
+    private func ready(_ capacity: Int) {
+        web?.evaluateJavaScript("window.onRadio('capacity','\(capacity)')")
+        emit("ready")
+    }
+    private func drain(){
+        while let data = writes.first {
+            if let remote, let incoming {
+                guard remote.canSendWriteWithoutResponse else { return }
+                if data.count <= remote.maximumWriteValueLength(for: .withoutResponse) {
+                    remote.writeValue(data, for:incoming, type:.withoutResponse)
+                }
+            } else if let host, let outgoing, let client {
+                if data.count <= client.maximumUpdateValueLength &&
+                    !host.updateValue(data, for:outgoing, onSubscribedCentrals:[client]) { return }
+            } else { return }
+            writes.removeFirst()
+        }
+    }
+    func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        if peripheral === remote { drain() }
+    }
+    func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {
+        if peripheral === host { drain() }
+    }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
               let info = message.body as? [String:String], let value = info["value"] else { return }
         switch info["cmd"] {
         case "stop": stop()
-        case "send":
-            guard let data = Data(base64Encoded: value), (data.count == 20 || data.count == 89) else { return }
-            if let remote, let incoming, remote.canSendWriteWithoutResponse, data.count <= remote.maximumWriteValueLength(for: .withoutResponse) {
-                remote.writeValue(data, for: incoming, type: .withoutResponse)
-            } else if let host, let outgoing, let client, data.count <= client.maximumUpdateValueLength {
-                host.updateValue(data, for: outgoing, onSubscribedCentrals: [client])
+        case "send", "voice":
+            guard let data = Data(base64Encoded:value) else { return }
+            if data.count == 100 && writes.count+5 <= bufferLimit {
+                for i in stride(from:0,to:100,by:20) { writes.append(data.subdata(in:i..<(i+20))) }
+            } else if (data.count == 20 || data.count == 89) && writes.count < bufferLimit {
+                writes.append(data)
             }
+            drain()
         case "host", "join":
             guard value.range(of: "^[0-9]{6}$", options: .regularExpression) != nil else { return }
             stop()
@@ -42,6 +70,7 @@ final class Radio: NSObject, WKScriptMessageHandler, CBCentralManagerDelegate, C
     }
 
     func stop() {
+        writes.removeAll()
         host?.delegate = nil
         central?.delegate = nil
         remote?.delegate = nil
@@ -84,7 +113,7 @@ final class Radio: NSObject, WKScriptMessageHandler, CBCentralManagerDelegate, C
         guard manager === host, client == nil, characteristic.uuid == frame else { return }
         client = central
         manager.stopAdvertising()
-        emit("ready")
+        ready(central.maximumUpdateValueLength)
     }
     func peripheralManager(_ manager: CBPeripheralManager, central: CBCentral, didUnsubscribeFrom characteristic: CBCharacteristic) {
         if manager === host && client == central { emit("error") }
@@ -129,7 +158,10 @@ final class Radio: NSObject, WKScriptMessageHandler, CBCentralManagerDelegate, C
         peripheral.setNotifyValue(true, for: found)
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        if peripheral === remote { emit(characteristic.isNotifying ? "ready" : "error") }
+        if peripheral === remote {
+            if characteristic.isNotifying { ready(peripheral.maximumWriteValueLength(for:.withoutResponse)) }
+            else { emit("error") }
+        }
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         if peripheral === remote, characteristic.uuid == frame, let data = characteristic.value, (data.count == 20 || data.count == 89) {

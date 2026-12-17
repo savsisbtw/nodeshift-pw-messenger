@@ -26,13 +26,20 @@ public final class Radio {
     private BluetoothGatt client;
     private BluetoothDevice peer;
     private BluetoothGattCharacteristic frames;
-    private int session;
+    private int session, capacity=20;
+    private static final int BUFFER_LIMIT=15;
+    private final ArrayDeque<byte[]> writes=new ArrayDeque<>();
+    private boolean writing;
 
     Radio(Activity app,WebView web) { this.app=app; this.web=web; }
 
     @JavascriptInterface public void command(String cmd,String value) {
         app.runOnUiThread(() -> {
             if ("stop".equals(cmd)) { close(); return; }
+            if ("voice".equals(cmd)) {
+                if(value.length()==136)transmit(Base64.decode(value,Base64.NO_WRAP));
+                return;
+            }
             if ("send".equals(cmd)) {
                 if ((value.length()==28||value.length()==120)) transmit(Base64.decode(value,Base64.NO_WRAP));
                 return;
@@ -93,13 +100,19 @@ public final class Radio {
                         new AdvertiseData.Builder().addServiceUuid(new ParcelUuid(room)).build(),advertising);
                 });
             }
+            @Override public void onMtuChanged(BluetoothDevice d,int mtu){
+                dispatch(tag,()->{if(peer==null||peer.equals(d)){capacity=Math.max(20,mtu-3);event("capacity",String.valueOf(capacity));}});
+            }
+            @Override public void onNotificationSent(BluetoothDevice d,int status){
+                dispatch(tag,()->{if(d.equals(peer))complete();});
+            }
             @Override public void onDescriptorWriteRequest(BluetoothDevice d,int id,BluetoothGattDescriptor desc,
                     boolean prepared,boolean reply,int offset,byte[] value) {
                 dispatch(tag,()->{
                     boolean ok=CCC.equals(desc.getUuid())&&!prepared&&offset==0&&(peer==null||peer.equals(d))
                         &&Arrays.equals(value,BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
                     if(reply)server.sendResponse(d,id,ok?0:BluetoothGatt.GATT_FAILURE,0,null);
-                    if(ok&&peer==null){peer=d;advertiser.stopAdvertising(advertising);event("ready","");}
+                    if(ok&&peer==null){peer=d;advertiser.stopAdvertising(advertising);event("capacity",String.valueOf(capacity));event("ready","");}
                 });
             }
             @Override public void onCharacteristicWriteRequest(BluetoothDevice d,int id,BluetoothGattCharacteristic c,
@@ -144,7 +157,16 @@ public final class Radio {
                     else if(state==BluetoothProfile.STATE_CONNECTED&&!g.requestMtu(185)&&!g.discoverServices())event("error","");
                 });
             }
-            @Override public void onMtuChanged(BluetoothGatt g,int mtu,int status){dispatch(tag,()->{if(frames==null&&!g.discoverServices())event("error","");});}
+            @Override public void onMtuChanged(BluetoothGatt g,int mtu,int status){
+                dispatch(tag,()->{
+                    capacity=status==0?Math.max(20,mtu-3):20;
+                    event("capacity",String.valueOf(capacity));
+                    if(frames==null&&!g.discoverServices())event("error","");
+                });
+            }
+            @Override public void onCharacteristicWrite(BluetoothGatt g,BluetoothGattCharacteristic c,int status){
+                dispatch(tag,Radio.this::complete);
+            }
             @Override public void onServicesDiscovered(BluetoothGatt g,int status){
                 dispatch(tag,()->{
                     BluetoothGattService service=g.getService(room);
@@ -157,7 +179,7 @@ public final class Radio {
             @Override public void onDescriptorWrite(BluetoothGatt g,BluetoothGattDescriptor d,int status){
                 dispatch(tag,()->{
                     if(status==0)g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
-                    event(status==0?"ready":"error","");
+                    event("capacity",String.valueOf(capacity));event(status==0?"ready":"error","");
                 });
             }
             @Override public void onCharacteristicChanged(BluetoothGatt g,BluetoothGattCharacteristic c){
@@ -170,18 +192,35 @@ public final class Radio {
         if(value!=null&&(value.length==20||value.length==89))event("data",Base64.encodeToString(value,Base64.NO_WRAP));
     }
     private void transmit(byte[] value){
-        if(frames==null||(value.length!=20&&value.length!=89))return;
-        dispatch(session,()->{
-            frames.setValue(value);
-            if(peer!=null)server.notifyCharacteristicChanged(peer,frames,false);
-            else if(client!=null){
-                frames.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
-                client.writeCharacteristic(frames);
-            }
-        });
+        if(frames==null||(value.length!=20&&value.length!=89&&value.length!=100))return;
+        int n=value.length==100?5:1;
+        if(writes.size()+n>BUFFER_LIMIT)return;
+        if(n==1)writes.addLast(value);
+        else for(int i=0;i<100;i+=20)writes.addLast(Arrays.copyOfRange(value,i,i+20));
+        dispatch(session,this::drain);
     }
+    private void complete(){
+        writing=false;drain();
+    }
+    private void drain(){
+        if(writing||frames==null||writes.isEmpty())return;
+        byte[] value=writes.removeFirst();
+        frames.setValue(value);
+        if(peer!=null)writing=server.notifyCharacteristicChanged(peer,frames,false);
+        else if(client!=null){
+            frames.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
+            writing=client.writeCharacteristic(frames);
+        }
+        // Never let a missing controller callback block the link indefinitely.
+        int tag=session;
+        if(writing){
+            final int turn=++writeTurn;
+            web.postDelayed(()->{if(tag==session&&turn==writeTurn&&writing)complete();},220);
+        }else if(!writes.isEmpty())web.postDelayed(()->dispatch(tag,this::drain),8);
+    }
+    private int writeTurn;
     void close(){
-        session++;room=null;
+        session++;room=null;capacity=20;writing=false;writes.clear();
         try{
             if(advertiser!=null&&advertising!=null)advertiser.stopAdvertising(advertising);
             if(scanner!=null&&scanning!=null)scanner.stopScan(scanning);

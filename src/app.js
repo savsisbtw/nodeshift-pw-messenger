@@ -1,6 +1,8 @@
 const $=q=>document.querySelector(q),root=$('.phone');
 let me,account,people=[],chats=[],order=[],calls=[],saved=[],unread={},sounds=true;
 
+const CHAT_BATCH=60;
+let shown=CHAT_BATCH;
 let page='join',index,draft,via=WIFI,stack=[];
 const pages={auth:authScreen,join,chats:chatsPage,contacts,new:contacts,near:nearby,me:()=>profile(true),person:()=>profile(),edit:editor,calls:callsPage,chat,call:callView};
 function render(){
@@ -16,7 +18,7 @@ function go(route,reset=false){
  const [name,n]=route.split(':');
  page=name;index=Number(n);
  if(page==='edit')draft={...me};
- if(page==='chat'){delete unread[index];persist()}
+ if(page==='chat'){shown=CHAT_BATCH;if(unread[index]){delete unread[index];persist()}}
  render();
  if(prev!==page)root.firstElementChild.classList.add(reset?'switching':'forward')
 }
@@ -29,10 +31,23 @@ function backAction(){
  page=prior.page;index=prior.index;render();root.firstElementChild.classList.add('reverse')
 }
 window.backAction=backAction;
+function historyRows(){
+ const rows=chats[index],start=Math.max(0,rows.length-shown);
+ const earlier=start?btn('earlier','Показать предыдущие','loadOlder'):'';
+ return earlier+rows.slice(start).map((row,n)=>bubble(row,n+start)).join('')
+}
+function earlierMessages(){
+ const thread=$('.thread'),height=thread.scrollHeight,top=thread.scrollTop;
+ shown+=CHAT_BATCH;
+ $('.history').innerHTML=historyRows();
+ thread.scrollTop=top+thread.scrollHeight-height
+}
 function refreshMessage(){
  if(page==='chat'){
-  $('.history').innerHTML=chats[index].map(bubble).join('');
-  $('.thread').scrollTop=$('.thread').scrollHeight
+  const thread=$('.thread'),nearEnd=thread.scrollHeight-thread.scrollTop-thread.clientHeight<64;
+  const previous=thread.scrollTop;
+  $('.history').innerHTML=historyRows();
+  thread.scrollTop=nearEnd?thread.scrollHeight:previous
  }else if(page==='chats')render()
 }
 function toast(text){
@@ -95,27 +110,39 @@ async function act(route){
   case 'notifications':askNotifications();return toast('Уведомления доступны, пока приложение активно');
   case 'erase':return sheet('Удалить данные?','<p>Профиль, ключи и история мессенджера будут удалены без возможности восстановления. Аккаунт Google и NodeShift останется.</p>'+btn('deleteNow','Удалить навсегда','big miss'));
   case 'deleteNow':
-   stopNet();
+   meshStop();stopNet();
    try{await api('delete')}catch(e){if(online)connectNet();throw e}
    disconnect();await persistence;
    if(keyId)await deviceSecret(keyId,'delete');
    {const req=indexedDB.deleteDatabase('nodeshift-messenger');req.onsuccess=()=>location.reload();req.onerror=()=>toast('Не удалось очистить данные')}return;
   case 'block':await api('block',{pub:people[i].pub,block:!people[i].blocked});people[i].blocked=!people[i].blocked;persist();return render();
   case 'back':return backAction();
+  case 'earlier':return earlierMessages();
   case 'close':return;
   case 'sounds':sounds=!sounds;tone('receive');persist();return render();
   case 'logout':return sheet('Выйти из аккаунта?','<p>Чаты останутся на этом устройстве. Для повторного входа понадобится тот же аккаунт Google.</p>'+btn('signout','Выйти','big'));
   case 'signout':
-   stopNet();
+   meshStop();stopNet();
    try{await api('logout')}catch(e){if(e.status!==401){if(online)connectNet();throw e}}
    disconnect();session=null;online=false;await persist();location.reload();return;
-  case 'via':via=arg;return render();
+  case 'via':meshStop();via=arg;return render();
+  case 'meshStart':return meshStart();
+  case 'meshStop':return meshStop();
+  case 'meshYes':case 'meshNo':{
+   const id=Array.from(mesh?.pending.keys()||[]).find(id=>hex(bytes(id))===arg);
+   if(id)meshDecide(id,a==='meshYes');return
+  }
+  case 'relay':
+   if(!mesh||!mesh.relay)return sheet('Помочь с доставкой?','<p>Телефон пересылает зашифрованные пакеты между соседями. Содержимое скрыто. В памяти до 64 пакетов на срок до 5 минут. Возможен дополнительный расход батареи.</p>'+btn('allowRelay','Разрешить до отключения','big primary'));
+   return toggleRelay();
+  case 'allowRelay':return toggleRelay();
+  case 'meshHelp':return sheet('Как работает Mesh','<p>Сначала добавьте друг друга через поиск или прямое подключение. Запустите Mesh на всех телефонах и сверьте коды соседей.</p><p>Чтобы сообщение прошло через третий телефон, его владелец должен включить пересылку. До четырёх переходов и пяти минут на доставку. Если нет двух галочек, получатель ещё не подтвердил доставку.</p><p>Здесь доступны только текстовые сообщения. Для голосового звонка выберите Bluetooth или Wi-Fi.</p>');
   case 'host':return pair(via,'host',String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000));
   case 'joinCode':return sheet('Код подключения',`<form class="code"><label>${via}<span class="field"><input name="code" placeholder="6 цифр" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></span></label>${saveBtn('Подключиться')}</form>`);
   case 'confirm':return confirmPair();
   case 'stop':return disconnect();
   case 'privacy':return sheet('Защита сообщений','<p>Чаты и сессия зашифрованы на этом устройстве и открываются автоматически. Защитите экран телефона кодом. В интернете связь имени и ключа подтверждает сервер.</p><p>Перед обменом сверяйте символы на обоих телефонах. Ник можно повторить. Для контактов используется ключ устройства.</p><p>Экспериментальная версия без независимого аудита. Не передавайте чувствительные данные.</p>');
-  case 'help':if(online)return sheet('Поиск','<p>Введите точное имя из профиля собеседника. Подтверждение кодом не требуется.</p>');return sheet('Подключение','<p>Выберите одинаковый способ связи на двух телефонах. На первом создайте код и введите его на втором.</p><p>Разрешите доступ к устройствам поблизости или к локальной сети. Сверьте символы и нажмите «Совпадают» на обоих экранах.</p><p>Держите приложение открытым. Поддерживается одно соединение.</p>');
+  case 'help':if(!online&&via===MESH)return act('meshHelp');if(online)return sheet('Поиск','<p>Введите точное имя из профиля собеседника. Подтверждение кодом не требуется.</p>');return sheet('Подключение','<p>Выберите одинаковый способ связи на двух телефонах. На первом создайте код и введите его на втором.</p><p>Разрешите доступ к устройствам поблизости или к локальной сети. Сверьте символы и нажмите «Совпадают» на обоих экранах.</p><p>Держите приложение открытым. Поддерживается одно соединение.</p>');
   case 'save':if(saved.includes(i))return sheet('Убрать контакт?',btn('remove:'+i,'Убрать из контактов','big miss'));
    saved.push(i);persist();tone('connect');return render();
   case 'remove':saved=saved.filter(n=>n!==i);persist();return render();

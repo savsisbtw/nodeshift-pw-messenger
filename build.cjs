@@ -35,7 +35,7 @@ function opusRuntime(){
 }
 
 const codec="const OpusScript=(()=>{const module={exports:{}},exports=module.exports;"+opusRuntime()+";const load=module.exports,require=()=>load,Buffer={from:arr=>Uint8Array.from(arr)};"+read(opus+'index.js')+";return module.exports})();";
-const code=['crypto','link','media','stream','updates','network','docs','view','app'].map(n=>read('src/'+n+'.js')).join('\n');
+const code=['crypto','link','media','stream','updates','network','mesh','docs','view','app'].map(n=>read('src/'+n+'.js')).join('\n');
 const html=`<!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8">

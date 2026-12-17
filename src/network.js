@@ -122,7 +122,7 @@ function stopNet(){
 function toggleMode(){
  if(!online&&!session)return startAuth();
  online=!online;
- if(online){disconnect();connectNet()}else{stopNet();via=BLE}
+ if(online){meshStop();disconnect();connectNet()}else{stopNet();via=BLE}
  persist();go(online?'chats':'near',true);if(online)refreshSettings()
 }
 function modeButton(){

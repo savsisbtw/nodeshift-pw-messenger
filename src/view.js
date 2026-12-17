@@ -49,7 +49,7 @@ function shareName(){
 function chatsPage(){
  return head('Чаты',modeButton()+ic('contacts','users-round','Контакты')+ic(online?'near':'new','square-pen','Написать','round primary'))+
  `<div class="scroll inset"><p class="serviceNote" ${settings.notice?'':'hidden'}>${esc(settings.notice)}</p>${order.length?search('Поиск по чатам'):''}<div class="list">${order.map(chatRow).join('')}</div>
- ${!order.length&&online?`<div class="firstChat"><div class="firstGlyph">${I('message-circle-more',42)}</div><h2>Кому напишем?</h2><p>Найдите друга по имени или отправьте ему своё. Из чата можно сразу позвонить.</p>${btn('near',I('search',20)+' Найти друга','big primary')}${shareName()}${btn('mode',I('bluetooth',19)+' Подключиться рядом','skip')}${btn('guide','Как это работает?','skip')}</div>`:!order.length?`<div class="intro">${I('radio',54)}<h2>${link?.i!=null?'Связь установлена':'Первый разговор'}</h2><p>${link?.i!=null?'Напишите @'+people[link.i].user:'Откройте «Рядом» на двух телефонах. Один создаёт код, второй его вводит.'}</p>${btn(link?.i!=null?'chat:'+link.i:'near',link?.i!=null?'Написать':'Подключиться','big primary')}</div>`:''}
+ ${!order.length&&online?`<div class="firstChat"><div class="firstGlyph">${I('message-circle-more',42)}</div><h2>Кому напишем?</h2><p>Найдите друга по имени или отправьте ему своё. Из чата можно сразу позвонить.</p>${btn('near',I('search',20)+' Найти друга','big primary')}${shareName()}${btn('mode',I('bluetooth',19)+' Подключиться рядом','skip')}${btn('guide','Как это работает?','skip')}</div>`:!order.length?`<div class="intro">${I('radio',54)}<h2>${link?.i!=null?'Связь установлена':'Первый разговор'}</h2><p>${link?.i!=null?'Напишите @'+people[link.i].user:'Выберите способ связи в разделе «Рядом». Для подключения по Bluetooth создайте код на одном телефоне и введите на другом.'}</p>${btn(link?.i!=null?'chat:'+link.i:'near',link?.i!=null?'Написать':'Подключиться','big primary')}</div>`:''}
  <p class="empty" hidden>Ничего не найдено</p></div>`+nav('chats')
 }
 function nearby(){
@@ -58,11 +58,15 @@ function nearby(){
  const radar=`<div class="radar ${l&&!ready?'scanning':''}"><svg viewBox="0 0 360 308" aria-hidden="true">${[55,100,145,190].map((r,j)=>`<circle cx="180" cy="154" r="${r}" fill="none" stroke="currentColor" stroke-width="1.7" opacity="${[.76,.58,.4,.21][j]}" stroke-dasharray=".1 5" stroke-linecap="round"/>`).join('')}</svg>
  ${btn('me',ava(me,72),'pin self','Мой профиль')}
  ${ready?btn('person:'+i,ava(p,54),'pin pin0',p.name):''}</div>`;
- const controls=`<div class="pick">${[WIFI,BLE].map(v=>btn('via:'+v,I(device(v),18)+v,via===v?'primary':'')).join('')}</div>
+ const methods=[BLE,WIFI];
+ if(enabled('mesh')&&(window.Mesh||window.webkit?.messageHandlers?.mesh))methods.push(MESH);
+ const selector=`<div class="pick paths">${methods.map(v=>btn('via:'+v,I(v===MESH?'radio':device(v),17)+v,via===v?'primary':'')).join('')}</div>`;
+ if(via===MESH)return head('Mesh',modeButton()+ic('meshHelp','info','Как работает Mesh'))+`<div class="scroll inset setup meshPanel">${selector}<div class="meshSymbol ${mesh?'running':''}">${I('radio',48)}</div>${meshPanel()}</div>`+nav('near');
+ const controls=`${selector}
  <p>${via===WIFI?'Для чата, фото и звонков подключитесь к одной сети Wi-Fi. Интернет не нужен.':'Включите Bluetooth на двух телефонах. Создайте код здесь и введите его на втором телефоне.'}</p>
  ${btn('host','Создать код','big primary')}${btn('joinCode','Ввести код','big')}`;
  let body=controls;
- if(ready)body=`<h3>На связи</h3>${btn('person:'+i,ava(p,50)+`<span class="copy">${rowName(i)}</span><span class="via">${I(device(l.via),17)}${l.via}</span>`,'row')}${btn('chat:'+i,'Написать','big primary')}`;
+ if(ready)body=`<h3>На связи</h3>${btn('person:'+i,ava(p,50)+`<span class="copy">${rowName(i)}</span><span class="via">${I(device(l.via),17)}${l.via}</span>`,'row')}${btn('chat:'+i,'Написать','big primary')}${btn('audio:'+i,I('phone',20)+' Голосовой звонок','big')}`;
  else if(l?.keys)body=`<h3>Сверьте символы</h3><strong>${l.keys.code}</strong><p>${l.ok?'Ждём подтверждения на втором телефоне':'Подтвердите, только если все символы на обоих экранах совпадают.'}</p>${l.ok?'':btn('confirm','Совпадают','big primary')}`;
  else if(l)body=`<h3>${l.via}</h3><strong>${l.code}</strong><p>${l.state==='hello'?'Проверяем соединение…':l.role==='host'?'Введите код на другом телефоне в разделе «Рядом» через '+l.via:'Ищем второй телефон…'}</p>`;
  return head('Рядом',modeButton()+ic('help','info','Как подключиться'))+`<div class="scroll"><div>${radar}</div><div class="inset setup">${body}${l?btn('stop',ready?'Отключиться':'Отменить','big'):''}</div></div>`+nav('near')
@@ -81,17 +85,17 @@ function profile(own=false){
  `<div class="actions">${action('chat','message-circle','Написать')}${action('audio','phone','Звонок')}${action('video','video','Видео')}</div>
  ${line('save:'+i,has?'bookmark-check':'bookmark',has?'В контактах':'Сохранить контакт')+(p.net&&session?line('block:'+i,'user-round',p.blocked?'Разблокировать':'Заблокировать'):'')+line('near',p.via?device(p.via):'wifi-off','Связь',p.via||'Вне зоны')+line('privacy','lock-keyhole','Защита сообщений')}`}</div></div>${own?nav('me'):''}`
 }
-function bubble([txt,t,out,media,pending],n){
+function bubble([txt,t,out,media,pending,id,route],n){
  const icon=out?I(pending===true?'clock-3':pending==='sent'?'check':'check-check',15):'';
- return `<div class="bubble ${out?'out':''} ${media?'withPhoto':''}">${media?btn('photo:'+n,photo(media,'Фото'),'attachment'):''}<div class="message">${esc(txt)}<time>${pending===true?'Отправка':t} ${icon}</time></div></div>`
+ return `<div class="bubble ${out?'out':''} ${media?'withPhoto':''}">${media?btn('photo:'+n,photo(media,'Фото'),'attachment'):''}<div class="message">${esc(txt)}<time>${pending===true?(route===MESH?'Не подтверждено':'Отправка'):t} ${icon}</time></div></div>`
 }
 function chat(){
  const i=index,p=people[i];
- return `<div class="top chatTop">${back()}${btn('person:'+i,ava(p,43)+`<span class="copy"><b>${esc(p.name)}</b><small>${p.via===NET?'Интернет':p.via?'Рядом · '+p.via:online&&p.net?'Офлайн · доставится при входе':'Нет связи'}</small></span>`,'who')}
- ${ic('audio:'+i,'phone','Позвонить','plain')+ic('video:'+i,'video','Видеозвонок','plain',24)}</div>
- <div class="scroll thread">${btn('privacy',I('lock-keyhole',14)+'Сквозное шифрование','lock')}<div class="history">${chats[i].map(bubble).join('')}</div></div>
- ${!p.via&&!(online&&p.net)?btn('near','В очереди до подключения · Рядом','note'):''}
- <form class="compose">${ic('attach','plus','Добавить фото')}<input placeholder="Сообщение" aria-label="Сообщение" autocomplete="off" maxlength="${settings.messageLimit}" enterkeyhint="send"><button aria-label="Отправить" class="round primary">${I('arrow-up')}</button></form>`
+ return `<div class="top chatTop">${back()}${btn('person:'+i,ava(p,43)+`<span class="copy"><b>${esc(p.name)}</b><small>${mesh?'Mesh · только текст':p.via===NET?'Интернет':p.via?'Рядом · '+p.via:online&&p.net?'Офлайн · доставится при входе':'Нет связи'}</small></span>`,'who')}
+ ${mesh?ic('meshHelp','radio','О Mesh','plain'):ic('audio:'+i,'phone','Позвонить','plain')+(p.via===BLE?'':ic('video:'+i,'video','Видеозвонок','plain',24))}</div>
+ <div class="scroll thread">${btn('privacy',I('lock-keyhole',14)+'Сквозное шифрование','lock')}<div class="history">${historyRows()}</div></div>
+ ${mesh?btn('near',mesh.peers.size?'Mesh · соседей '+mesh.peers.size:'Mesh · ищем соседей','note'):!p.via&&!(online&&p.net)?btn('near','В очереди до подключения · Рядом','note'):''}
+ <form class="compose">${mesh||p.via===BLE?'':ic('attach','plus','Добавить фото')}<input placeholder="Сообщение" aria-label="Сообщение" autocomplete="off" maxlength="${settings.messageLimit}" enterkeyhint="send"><button aria-label="Отправить" class="round primary">${I('arrow-up')}</button></form>`
 }
 function callBtn(a,k,label,cls='round',w=25){
  return `<div class="callCtl">${ic(a,k,label,cls,w)}<span>${label}</span></div>`

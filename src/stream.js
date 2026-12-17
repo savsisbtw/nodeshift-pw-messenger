@@ -1,5 +1,5 @@
 // 60 ms mono packets fit in one negotiated BLE write. Control frames still use 20 bytes.
-const HZ=16000,FRAME=960;
+const HZ=16000,FRAME=960,MUTE_PING=2000;
 function callPacket(c,m){
  if(c!==callState&&m.type!=='bye')return;
  const packet={...m,cid:c.cid};
@@ -27,7 +27,14 @@ async function startStream(c){
  outGain.connect(ac.destination);
  const src=c.source=ac.createMediaStreamSource(c.local);
  const proc=c.proc=ac.createScriptProcessor(2048,1,1);
- let samples=[],pos=0,seq=0,txSeq=0;
+ const pcm=new Int16Array(FRAME),raw=new Uint8Array(pcm.buffer);
+ let used=0,pos=0,seq=0,txSeq=0,lastSent=0;
+ function flush(){
+  const data=c.codec.encode(raw,FRAME);
+  c.txPackets++;used=0;lastSent=Date.now();
+  if(c.route===NET)callPacket(c,{type:'opus',seq:++txSeq,data:base64(data)});
+  else writeAudio(c,data,++seq).catch(()=>{})
+ }
  c.txPackets=0;c.rxPackets=0;c.rxPeak=0;
  const ratio=ac.sampleRate/HZ;
  proc.onaudioprocess=e=>{
@@ -35,7 +42,8 @@ async function startStream(c){
   if(callState!==c)return;
   const input=e.inputBuffer.getChannelData(0);
   if(c.muted){
-   pos=0;
+   pos=used=0;
+   if(Date.now()-lastSent>=MUTE_PING){pcm.fill(0);flush()}
    return;
   }
   const len=input.length;
@@ -46,16 +54,10 @@ async function startStream(c){
    const end=Math.min(len,start+step);
    for(let j=start;j<end;j++){sum+=input[j];cnt++}
    const v=cnt?sum/cnt:input[start];
-   samples.push(Math.max(-32768,Math.min(32767,Math.round(v*32767))));
+   pcm[used++]=Math.max(-32768,Math.min(32767,Math.round(v*32767)));
+   if(used===FRAME)flush()
   }
   pos-=len;
-  while(samples.length>=FRAME){
-   const pcm=new Int16Array(samples.splice(0,FRAME));
-   const data=c.codec.encode(new Uint8Array(pcm.buffer),FRAME);
-   c.txPackets++;
-   if(c.route===NET)callPacket(c,{type:'opus',seq:++txSeq,data:base64(data)});
-   else writeAudio(c,data,++seq).catch(()=>{})
-  }
  };
  src.connect(proc);proc.connect(ac.destination);
  if(c.video)c.frames=setInterval(()=>{
@@ -110,7 +112,27 @@ async function writeAudio(c,data,seq){
  const iv=random(12);new DataView(iv.buffer).setUint32(8,seq);
  const box=await subtle.encrypt({name:'AES-GCM',iv,additionalData:bytes(c.cid)},link.keys.send,data);
  const packet=new Uint8Array(13+box.byteLength);packet[0]=4;packet.set(iv,1);packet.set(new Uint8Array(box),13);
- if(c===callState)nativeCommand(BLE,'send',base64(packet))
+ if(c!==callState||!link)return;
+ if(link.smallMTU){
+  const batch=new Uint8Array(100);
+  splitVoice(packet).forEach((part,i)=>batch.set(part,i*20));
+  nativeCommand(BLE,'voice',base64(batch))
+ }else nativeCommand(BLE,'send',base64(packet))
+}
+// Low byte of the sequence groups five fragments. AES-GCM still covers the full packet.
+function splitVoice(packet){
+ return Array.from({length:5},(_,i)=>{
+  const part=new Uint8Array(20);
+  part[0]=0xa0+i;part[1]=packet[12];part.set(packet.subarray(i*18,i*18+18),2);return part
+ })
+}
+function joinVoice(l,part){
+ const n=part[0]-0xa0;
+ if(n===0)l.fragment={seq:part[1],next:0,data:new Uint8Array(90)};
+ const f=l.fragment;
+ if(!f||n!==f.next||part[1]!==f.seq){l.fragment=null;return}
+ f.data.set(part.subarray(2),18*n);
+ if(++f.next===5){l.fragment=null;return f.data.slice(0,89)}
 }
 async function readAudio(l,packet){
  const c=callState;if(c?.route!==BLE||!l.keys||packet.length!==89||packet[0]!==4)return;

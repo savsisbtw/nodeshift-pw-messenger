@@ -34,7 +34,7 @@ function framePipe(write,deliver,fail){
   const n=f[1]*256+f[2];
   if(f[0]===3){
    if(queue[0]&&queue[0][1]===f[1]&&queue[0][2]===f[2]){
-    clearTimeout(timer);queue.shift();retries=0;timer=setTimeout(pump,32)
+    clearTimeout(timer);queue.shift();retries=0;if(queue.length)timer=setTimeout(pump,4)
    }
    return
   }
@@ -74,10 +74,19 @@ function pair(via,role,code){
 function onNative(via,type,data){
  const l=link;if(!l||l.via!==via)return;
  if(type==='error')return l.fail();
+ if(type==='capacity'){l.smallMTU=Number(data)<89;return}
  if(type==='ready'&&l.state==='search'){
   l.state='hello';l.put(base64(bytes(JSON.stringify({pub:account.pub,nonce:l.nonce}))));
   if(page==='near')render()
- }else if(type==='data'){if(via===BLE&&data.length!==28)readAudio(l,decode(data)).catch(()=>{});else l.get(data)}
+ }else if(type==='data'){if(via===BLE){
+   if(data.length!==28)return readAudio(l,decode(data)).catch(()=>{});
+   if(data.startsWith('o')||data.startsWith('p')){
+    const packet=joinVoice(l,decode(data));
+    if(packet)readAudio(l,packet).catch(()=>{});
+    return
+   }
+  }
+  l.get(data)}
 }
 window.onLAN=(...a)=>onNative(WIFI,...a);
 window.onRadio=(...a)=>onNative(BLE,...a);
@@ -153,7 +162,11 @@ async function receive(l,data){
  }else await onSignal(i,m)
 }
 function bump(i){order=[i,...order.filter(x=>x!==i)]}
-function forward(i,[text,,out,pic,,id]){
+function forward(i,[text,,out,pic,,id,route]){
+ if(route===MESH){
+  if(mesh&&!online&&out&&!pic)meshPost(mesh,i,{type:'text',text,id}).catch(()=>toast('Не удалось отправить через Mesh'));
+  return
+ }
  if(online){if(people[i].net)internetSend(i,{type:'text',id,text,pic},true);return}
  if(link?.i!==i||!out||(pic&&link.via!==WIFI))return;
  transmit({type:'text',id,text,pic})
@@ -162,8 +175,10 @@ async function sendMessage(text,pic=null){
  const i=index;
  if(people[i].blocked)return toast('Контакт заблокирован');
  if(online&&!people[i].net)return toast('Найдите собеседника по нику или переключитесь на Bluetooth');
+ if(!online&&via===MESH&&!mesh)return toast('Откройте «Рядом» и запустите Mesh');
+ if(mesh&&pic)return toast('Для фото подключитесь по Wi-Fi');
  if(pic&&people[i].via===BLE)return toast('Для фото нужно подключиться по Wi-Fi');
- const item=[text,time(),true,pic,true,base64(random(18))];
+ const item=[text,time(),true,pic,true,base64(random(18)),mesh?MESH:null];
  chats[i].push(item);bump(i);
  await persist();forward(i,item);sendPortrait(i);tone('send');
  if(page==='chat'&&index===i)refreshMessage()

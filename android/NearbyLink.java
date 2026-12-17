@@ -11,7 +11,7 @@ import com.google.android.gms.nearby.connection.*;
 import org.json.JSONObject;
 import java.util.*;
 
-final class NearbyLink {
+public final class NearbyLink {
     static final int REQUEST = 674;
     private static final String SERVICE = "pw.nodeshift.messenger";
     private static final int LIMIT = 6;
