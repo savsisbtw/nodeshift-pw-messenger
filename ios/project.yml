@@ -20,8 +20,8 @@ targets:
         PRODUCT_NAME: Messenger
         OTHER_LDFLAGS: "$(inherited) -ObjC"
         CODE_SIGN_ENTITLEMENTS: Nearby.entitlements
-        MARKETING_VERSION: 0.5.0
-        CURRENT_PROJECT_VERSION: 11
+        MARKETING_VERSION: 0.5.1
+        CURRENT_PROJECT_VERSION: 12
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: nodeshift.pw

@@ -1,6 +1,6 @@
-const BUILD=11,VERSION='0.5.0';
-const featureList=['messages','search','contacts','audio','video','photos','profile','ble','wifi','mesh','feedback'];
-const defaults={build:BUILD,version:VERSION,revision:0,features:{},messageLimit:800,video:{width:280,quality:.46,interval:160},intro:'Пишите и звоните через интернет. Если вы рядом, общайтесь напрямую по Bluetooth или Wi-Fi.',hint:'Введите имя друга после @. Код для знакомства не нужен.',notice:'',notes:['Google Nearby для связи с соседями','Mesh для передачи зашифрованных сообщений через другие телефоны','Голос по Bluetooth и экономия заряда']};
+const BUILD=12,VERSION='0.5.1';
+const featureList=['messages','search','contacts','audio','video','photos','clips','profile','ble','wifi','mesh','feedback'];
+const defaults={build:BUILD,version:VERSION,revision:0,features:{},messageLimit:800,video:{width:280,quality:.46,interval:160},intro:'Пишите и звоните через интернет. Если вы рядом, общайтесь напрямую по Bluetooth или Wi-Fi.',hint:'Введите имя друга после @. Код для знакомства не нужен.',notice:'',notes:['Видеокружки до 12 секунд и смена камеры','Удаление сообщений у себя и у обоих','Google Nearby для связи с соседями','Mesh для передачи зашифрованных сообщений через другие телефоны','Голос по Bluetooth и экономия заряда']};
 const enabled=name=>settings.features[name]!==false;
 function validateSettings(raw){
  const value={...defaults,features:{},video:{...defaults.video}};

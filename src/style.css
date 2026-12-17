@@ -352,3 +352,21 @@ form.authorize{padding-top:12px;padding-bottom:24px}
 .thread{overflow-anchor:none}
 @media(max-height:680px){.meshPanel .meshSymbol{display:none}.meshPanel h2{margin-top:5px}.meshPanel .big{min-height:46px}.meshPanel p{margin-block:12px}.meshRelay{min-height:48px}}
 
+
+.compose input{flex:1 1 0;width:0}
+.compose .plain{flex:none}
+.msgMenu{float:right;width:36px;height:36px;margin:-7px -9px -6px 4px;opacity:.85}
+.excerpt,.delivery,.clipClock{color:var(--muted);overflow-wrap:anywhere}
+.delivery,.clipClock{text-align:center;font-size:14px;font-variant-numeric:tabular-nums}
+.clipBubble,.clipView{position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:50%;overflow:hidden;background:#101114;color:white}
+.clipBubble{width:min(48vw,168px);margin:7px 7px 0}
+.clipBubble img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.clipBubble svg{z-index:1;background:#000a;border-radius:50%;box-sizing:content-box;padding:12px}
+.clipBubble span{position:absolute;bottom:9%;padding:2px 8px;border-radius:15px;background:#000b;font-size:12px}
+.clipView{width:min(100%,36dvh,288px);height:auto;margin:15px auto;object-fit:cover}
+.clipView.mirror{transform:scaleX(-1)}
+.clipActions{display:flex;align-items:center;gap:12px;margin:12px 0}
+.clipActions .big{margin:0;flex:1}
+.clipActions button:disabled{opacity:.55}
+@media(max-width:360px){.compose{padding-inline:7px;gap:4px}.compose input{padding:0 10px}}
+

@@ -72,7 +72,7 @@ function nearby(){
  return head('Рядом',modeButton()+ic('help','info','Как подключиться'))+`<div class="scroll"><div>${radar}</div><div class="inset setup">${body}${l?btn('stop',ready?'Отключиться':'Отменить','big'):''}</div></div>`+nav('near')
 }
 function contacts(){
- const ids=page==='new'?[...new Set([...saved,...people.map((_,i)=>i)])]:saved;
+ const ids=page==='new'?[...new Set([...saved,...people.map((_,i)=>i).filter(i=>!people[i].forgotten)])]:saved;
  return `<div class="top">${back()}<h2>${page==='new'?'Новый чат':'Контакты'}</h2>${ic('near','radio','Люди рядом','plain')}</div><div class="scroll inset">${search('Имя или @юзернейм')}${ids.map(i=>`<div class="find" data-q="${esc(people[i].name)} @${people[i].user}">${btn((page==='new'?'chat:':'person:')+i,ava(people[i],50,true)+`<span class="copy">${rowName(i)}</span>`+I('chevron-right',18),'row')}</div>`).join('')}<p class="empty" ${ids.length?'hidden':''}>Здесь пока никого нет</p>${line('near',online?'search':'radio',online?'Найти друга':'Подключиться рядом')}</div>`
 }
 function profile(own=false){
@@ -83,11 +83,11 @@ function profile(own=false){
  <p>${esc(p.bio)}</p><div class="inset">
  ${own?line('contacts','users-round','Контакты',saved.length)+line('sounds',sounds?'volume-2':'volume-x','Звуки',sounds?'Вкл':'Выкл')+line('privacy','shield-check','Защита сообщений')+line('notifications','bell','Уведомления')+line('docs','info','Условия и данные')+line('mode','globe',online?'Перейти на Bluetooth':session?'Перейти в интернет':'Войти через Google')+line('guide','info','Как пользоваться')+line('updates','rotate-ccw','Обновления',VERSION)+line('logout','user-round','Выйти из аккаунта')+line('erase','x',session?'Удалить аккаунт':'Удалить локальный профиль'):
  `<div class="actions">${action('chat','message-circle','Написать')}${action('audio','phone','Звонок')}${action('video','video','Видео')}</div>
- ${line('save:'+i,has?'bookmark-check':'bookmark',has?'В контактах':'Сохранить контакт')+(p.net&&session?line('block:'+i,'user-round',p.blocked?'Разблокировать':'Заблокировать'):'')+line('near',p.via?device(p.via):'wifi-off','Связь',p.via||'Вне зоны')+line('privacy','lock-keyhole','Защита сообщений')}`}</div></div>${own?nav('me'):''}`
+ ${line('save:'+i,has?'bookmark-check':'bookmark',has?'В контактах':'Сохранить контакт')+(p.net&&session?line('block:'+i,'user-round',p.blocked?'Разблокировать':'Заблокировать'):'')+line('near',p.via?device(p.via):'wifi-off','Связь',p.via||'Вне зоны')+line('privacy','lock-keyhole','Защита сообщений')+line('clearChat:'+i,'trash-2','Удалить чат')+line('forget:'+i,'trash-2','Удалить контакт и чат')}`}</div></div>${own?nav('me'):''}`
 }
-function bubble([txt,t,out,media,pending,id,route],n){
+function bubble([txt,t,out,media,pending,id,route,clip],n){
  const icon=out?I(pending===true?'clock-3':pending==='sent'?'check':'check-check',15):'';
- return `<div class="bubble ${out?'out':''} ${media?'withPhoto':''}">${media?btn('photo:'+n,photo(media,'Фото'),'attachment'):''}<div class="message">${esc(txt)}<time>${pending===true?(route===MESH?'Не подтверждено':'Отправка'):t} ${icon}</time></div></div>`
+ return `<div data-row="${n}" class="bubble ${out?'out':''} ${media?'withPhoto':''}">${clip?clipBubble(clip,n):media?btn('photo:'+n,photo(media,'Фото'),'attachment'):''}<div class="message">${ic('messageMenu:'+n,'ellipsis','Действия с сообщением','msgMenu',17)}${clip?'':esc(txt)}<time>${pending===true?(route===MESH?'Не подтверждено':'Отправка'):t} ${icon}</time></div></div>`
 }
 function chat(){
  const i=index,p=people[i];
@@ -95,7 +95,7 @@ function chat(){
  ${mesh?ic('meshHelp','radio','О Mesh','plain'):ic('audio:'+i,'phone','Позвонить','plain')+(p.via===BLE?'':ic('video:'+i,'video','Видеозвонок','plain',24))}</div>
  <div class="scroll thread">${btn('privacy',I('lock-keyhole',14)+'Сквозное шифрование','lock')}<div class="history">${historyRows()}</div></div>
  ${mesh?btn('near',mesh.peers.size?'Mesh · соседей '+mesh.peers.size:'Mesh · ищем соседей','note'):!p.via&&!(online&&p.net)?btn('near','В очереди до подключения · Рядом','note'):''}
- <form class="compose">${mesh||p.via===BLE?'':ic('attach','plus','Добавить фото')}<input placeholder="Сообщение" aria-label="Сообщение" autocomplete="off" maxlength="${settings.messageLimit}" enterkeyhint="send"><button aria-label="Отправить" class="round primary">${I('arrow-up')}</button></form>`
+ <form class="compose">${mesh||p.via===BLE?'':ic('attach','plus','Добавить фото')}<input placeholder="Сообщение" aria-label="Сообщение" autocomplete="off" maxlength="${settings.messageLimit}" enterkeyhint="send">${!mesh&&p.via!==BLE&&enabled('clips')?ic('circle','camera','Видеокружок','plain'):''}<button aria-label="Отправить" class="round primary">${I('arrow-up')}</button></form>`
 }
 function callBtn(a,k,label,cls='round',w=25){
  return `<div class="callCtl">${ic(a,k,label,cls,w)}<span>${label}</span></div>`

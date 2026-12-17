@@ -163,11 +163,12 @@ function connectNet(){
    socket.ok=true;
    for(let i=0;i<people.length;i++)if(people[i].net){
     people[i].via=NET;
+    retryRemovals(i,NET);
     for(const m of chats[i])if(m[2]&&m[4]===true)forward(i,m)
    }
    const indicator=$('.mode');
    if(indicator){indicator.classList.add('up');indicator.classList.remove('connecting');indicator.lastChild.textContent='Интернет'}
-   if(page==='chat'&&!$('.compose input')?.value)render();
+   if(page==='chat'&&!$('.shade')&&!$('.compose input')?.value)render();
    return
   }
   if(packet.type==='stored'&&typeof packet.mid==='string'){
@@ -279,14 +280,16 @@ async function readNet({sender,alias,box,id}){
  const keys=await peerKeys(sender),m=await decrypt(keys.receive,box);
  if(!online||!m.nonce)return; if(seen.has(m.nonce)){if(id&&ws?.readyState===1)ws.send(JSON.stringify({received:id}));return}
  seen.add(m.nonce);if(seen.size>6000)seen.delete(seen.values().next().value);
- if(!['text','ack','profile'].includes(m.type)&&Math.abs(Date.now()-m.at)>90000)return;
- if(!['text','invite','profile'].includes(m.type)&&!people.some(p=>p.pub===sender))return;
+ if(!['text','ack','profile','retract','retracted'].includes(m.type)&&Math.abs(Date.now()-m.at)>90000)return;
+ if(!['text','invite','profile','retract','retracted'].includes(m.type)&&!people.some(p=>p.pub===sender))return;
  const i=netPerson(sender,alias),p=people[i];if(p.blocked)return;
  if(typeof m.name==='string'){p.name=m.name.slice(0,26);p.bio=String(m.bio||'').slice(0,80)}
- if(m.type==='text'){
+ if(m.type==='retract'||m.type==='retracted')await readRemoval(i,m,NET);
+ else if(m.type==='text'){
   if(typeof m.text!=='string'||m.text.length>800||typeof m.id!=='string'||m.id.length!==24||(m.pic&&!allowedPhoto(m.pic)))return;
-  if(!chats[i].some(x=>x[5]===m.id)){
-   chats[i].push([m.text,time(),false,m.pic||null,false,m.id]);bump(i);
+  if(m.clip&&(m.pic||!allowedClip(m.clip)))return;
+  if(!wasRemoved(i,m.id)&&!chats[i].some(x=>x[5]===m.id)){
+   chats[i].push([m.text,time(),false,m.pic||null,false,m.id,null,m.clip||null]);bump(i);
    const reading=page==='chat'&&index===i;
    if(!reading)unread[i]=(unread[i]||0)+1;
    await persist();tone('receive');notifyMessage(i,m.text,!!m.pic);

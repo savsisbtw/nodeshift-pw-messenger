@@ -119,6 +119,7 @@ function attachPerson(l,m){
  const fresh=l.i==null;
  l.i=i;l.state='connected';clearTimeout(l.timeout);
  if(fresh){
+  retryRemovals(i,l.via);
   tone('connect');toast('На связи · @'+p.user);
   for(const item of chats[i])if(item[2]&&item[4])forward(i,item)
  }
@@ -142,11 +143,13 @@ async function receive(l,data){
  if(!l.ok||!l.otherOK)return l.fail();
  if(m.type==='profile')return attachPerson(l,m);
  const i=l.i;if(i==null)return l.fail();
+ if(m.type==='retract'||m.type==='retracted')return readRemoval(i,m,l.via);
  if(m.type==='text'){
   if(typeof m.id!=='string'||m.id.length!==24||typeof m.text!=='string'||m.text.length>800)return l.fail();
   if(m.pic&&(!allowedPhoto(m.pic)||l.via!==WIFI))return l.fail();
-  if(!chats[i].some(x=>x[5]===m.id)){
-   chats[i].push([m.text,time(),false,m.pic||null,false,m.id]);
+  if(m.clip&&(m.pic||l.via!==WIFI||!allowedClip(m.clip)))return l.fail();
+  if(!wasRemoved(i,m.id)&&!chats[i].some(x=>x[5]===m.id)){
+   chats[i].push([m.text,time(),false,m.pic||null,false,m.id,null,m.clip||null]);
    bump(i);
    const reading=page==='chat'&&index===i;
    if(!reading)unread[i]=(unread[i]||0)+1;
@@ -162,23 +165,24 @@ async function receive(l,data){
  }else await onSignal(i,m)
 }
 function bump(i){order=[i,...order.filter(x=>x!==i)]}
-function forward(i,[text,,out,pic,,id,route]){
+function forward(i,[text,,out,pic,,id,route,clip]){
  if(route===MESH){
-  if(mesh&&!online&&out&&!pic)meshPost(mesh,i,{type:'text',text,id}).catch(()=>toast('Не удалось отправить через Mesh'));
+  if(mesh&&!online&&out&&!pic&&!clip)meshPost(mesh,i,{type:'text',text,id}).catch(()=>toast('Не удалось отправить через Mesh'));
   return
  }
- if(online){if(people[i].net)internetSend(i,{type:'text',id,text,pic},true);return}
- if(link?.i!==i||!out||(pic&&link.via!==WIFI))return;
- transmit({type:'text',id,text,pic})
+ if(online){if(people[i].net)internetSend(i,{type:'text',id,text,pic,clip},true);return}
+ if(link?.i!==i||!out||((pic||clip)&&link.via!==WIFI))return;
+ transmit({type:'text',id,text,pic,clip})
 }
-async function sendMessage(text,pic=null){
+async function sendMessage(text,pic=null,clip=null){
+ if(clip&&(!allowedClip(clip)||mesh||!online&&link?.via!==WIFI))return toast('Для кружка нужен интернет или Wi-Fi');
  const i=index;
  if(people[i].blocked)return toast('Контакт заблокирован');
  if(online&&!people[i].net)return toast('Найдите собеседника по нику или переключитесь на Bluetooth');
  if(!online&&via===MESH&&!mesh)return toast('Откройте «Рядом» и запустите Mesh');
  if(mesh&&pic)return toast('Для фото подключитесь по Wi-Fi');
  if(pic&&people[i].via===BLE)return toast('Для фото нужно подключиться по Wi-Fi');
- const item=[text,time(),true,pic,true,base64(random(18)),mesh?MESH:null];
+ const item=[text,time(),true,pic,true,base64(random(18)),mesh?MESH:null,clip];
  chats[i].push(item);bump(i);
  await persist();forward(i,item);sendPortrait(i);tone('send');
  if(page==='chat'&&index===i)refreshMessage()

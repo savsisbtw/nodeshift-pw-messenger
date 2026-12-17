@@ -30,6 +30,7 @@ async function meshStart(){
  if(!meshNative('start','','ns5'+hex(random(8)))){
   meshStop();return toast('Google Nearby доступен в мобильном приложении')
  }
+ for(const i of m.contacts.values())retryRemovals(i,MESH);
  m.timer=setInterval(()=>{
   const now=Date.now();
   for(const [id,entry] of m.pending)if(entry.until<=now)meshDecide(id,false);
@@ -43,6 +44,9 @@ function meshDecide(id,yes){
  if(!mesh?.pending.delete(id))return;
  if(yes)mesh.verified.add(id);
  meshNative(yes?'accept':'reject',id);meshRefresh()
+}
+function dropMeshLetter(id){
+ if(mesh)for(const [key,item] of mesh.mail)if(item.letter===id)mesh.mail.delete(key)
 }
 function meshStore(m,id,data,own){
  if(m.mail.size>=MAX_MAIL){
@@ -75,6 +79,7 @@ async function meshPost(m,i,body){
  if(m!==mesh)return;
  m.seen.set(id,until);
  meshStore(m,id,data,true);
+ if(body.type==='text')m.mail.get(id).letter=body.id;
  meshSend(m,data)
 }
 async function meshRead(m,source,payload){
@@ -100,11 +105,12 @@ async function meshRead(m,source,payload){
  if(!p||p.blocked)return;
  const keys=await meshKeys(m,p.pub),msg=await decrypt(keys.receive,box);
  if(m!==mesh||msg.from!==from||msg.to!==to||msg.until!==until||typeof msg.id!=='string'||msg.id.length!==24)return;
+ if(msg.type==='retract'||msg.type==='retracted')return readRemoval(i,msg,MESH);
  if(msg.type==='ack'){
   const item=chats[i].find(row=>row[2]&&row[5]===msg.id&&row[6]===MESH);
   if(item&&item[4]){item[4]=false;await persist();if(page==='chats'||page==='chat'&&index===i)refreshMessage()}
  }else if(msg.type==='text'&&typeof msg.text==='string'&&msg.text.length>0&&msg.text.length<=800){
-  if(!chats[i].some(row=>row[5]===msg.id)){
+  if(!wasRemoved(i,msg.id)&&!chats[i].some(row=>row[5]===msg.id)){
    chats[i].push([msg.text,time(),false,null,false,msg.id,MESH]);bump(i);
    const reading=page==='chat'&&index===i;
    if(!reading)unread[i]=(unread[i]||0)+1;

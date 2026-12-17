@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const code=['crypto','mesh'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
+const code=['crypto','mesh','remove'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const make=new Function('window',`
 const hex=v=>Array.from(new Uint8Array(v),n=>n.toString(16).padStart(2,'0')).join('');
 const people=[],chats=[],unread={},session={},via='Mesh',online=false,page='chats',index=0;

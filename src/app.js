@@ -6,6 +6,7 @@ let shown=CHAT_BATCH;
 let page='join',index,draft,via=WIFI,stack=[];
 const pages={auth:authScreen,join,chats:chatsPage,contacts,new:contacts,near:nearby,me:()=>profile(true),person:()=>profile(),edit:editor,calls:callsPage,chat,call:callView};
 function render(){
+ cancelClip();selection=null;
  root.innerHTML=`<div class="screen ${page}">${pages[page]()}</div>`;
  if(page==='chat')$('.thread').scrollTop=$('.thread').scrollHeight;
  if(page==='call')attachMedia();if(ws?.ok)$('.mode')?.classList.add('up')
@@ -34,7 +35,7 @@ window.backAction=backAction;
 function historyRows(){
  const rows=chats[index],start=Math.max(0,rows.length-shown);
  const earlier=start?btn('earlier','Показать предыдущие','loadOlder'):'';
- return earlier+rows.slice(start).map((row,n)=>bubble(row,n+start)).join('')
+ return earlier+deletionStatus()+rows.slice(start).map((row,n)=>bubble(row,n+start)).join('')
 }
 function earlierMessages(){
  const thread=$('.thread'),height=thread.scrollHeight,top=thread.scrollTop;
@@ -56,7 +57,8 @@ function toast(text){
  document.body.append(node);requestAnimationFrame(()=>requestAnimationFrame(()=>node.classList.add('show')));
  setTimeout(()=>node.classList.remove('show'),2800);setTimeout(()=>node.remove(),3100)
 }
-function closeModal(){$('.shade')?.remove();$('.screen')?.removeAttribute('inert')}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording?.stream)closeModal()});
+function closeModal(){cancelClip();selection=null;$('.shade')?.remove();$('.screen')?.removeAttribute('inert')}
 function sheet(title,body){
  closeModal();$('.screen').setAttribute('inert','');
  root.insertAdjacentHTML('beforeend',`<div class="shade"><section class="sheet" role="dialog" aria-modal="true" aria-label="${title}"><h2>${title}</h2>${body}${btn('close','Закрыть','big')}</section></div>`);
@@ -85,14 +87,33 @@ function upload(a){
 }
 async function act(route){
  const [a,arg]=route.split(':'),i=Number(arg);
+ if(a.startsWith('clip'))return clipAction(a);
+ const chosen=selection;
  closeModal();
  const gate={attach:'photos',avatar:'photos',banner:'photos',edit:'profile',contacts:'contacts',save:'contacts',review:'feedback',rate:'feedback'};
  if(gate[a]&&!enabled(gate[a]))return unavailable();
  if((a==='host'||a==='joinCode')&&!enabled(via===BLE?'ble':'wifi'))return unavailable();
  if(tabs.some(t=>t[0]===a))return go(a,true);
  switch(a){
+  case 'circle':return openClip();
+  case 'playClip':{
+   const c=chats[index]?.[i]?.[7];if(allowedClip(c))sheet('Видеокружок',clipVideo(c));return
+  }
+  case 'messageMenu':return messageMenu(i);
+  case 'removeHere':case 'removeBoth':selection=chosen;return removeSelected(a==='removeBoth');
+  case 'recall':
+   sheet('Удалить у обоих?','<p>Запрос придёт на устройство собеседника при подключении. Сохранённые копии останутся.</p>'+btn('removeBoth','Удалить у обоих','big miss'));
+   selection=chosen;return;
+  case 'copyText':
+   if(!chosen)return;
+   try{await navigator.clipboard.writeText(chosen.row[0]);toast('Скопировано')}catch{sheet('Сообщение','<p class="selectable">'+esc(chosen.row[0])+'</p>')}return;
+  case 'clearChat':case 'forget':{
+   const forget=a==='forget';
+   return sheet(forget?'Удалить контакт и чат?':'Удалить чат?',`<p>Для @${esc(people[i].user)} ${forget?'удалятся контакт, журнал звонков и переписка':'удалится переписка'} только на этом устройстве. У собеседника сообщения останутся.</p>`+btn((forget?'forgetNow:':'clearNow:')+i,'Удалить у меня','big miss'))
+  }
+  case 'clearNow':case 'forgetNow':return clearConversation(i,a==='forgetNow');
   case 'register':return startAuth('register');
-  case 'guide':return sheet('Как пользоваться','<h3>1. Найдите друга</h3><p>В «Поиске» введите его имя после @. Нажмите на своё имя, чтобы скопировать его и отправить другу.</p><h3>2. Напишите или позвоните</h3><p>Откройте профиль друга. Выберите сообщение, звонок или видео. Чтобы принимать звонки, держите приложение открытым.</p><h3>3. Если пропала сеть</h3><p>В «Чатах» нажмите «Интернет». На двух телефонах выберите Bluetooth или общую сеть Wi-Fi. Один создаёт код, второй его вводит. Сверьте символы. Чтобы вернуться в интернет, нажмите «Рядом» вверху.</p>');
+  case 'guide':return sheet('Как пользоваться','<h3>1. Найдите друга</h3><p>В «Поиске» введите его имя после @. Нажмите на своё имя, чтобы скопировать его и отправить другу.</p><h3>2. Напишите или позвоните</h3><p>Откройте профиль друга. Выберите сообщение, звонок или видео. Чтобы принимать звонки, держите приложение открытым.</p><h3>3. Запишите кружок</h3><p>В чате нажмите камеру рядом с полем ввода. Камеру можно переключить во время записи. Проверьте видео и нажмите «Отправить». Для удаления откройте меню «…» на сообщении.</p><h3>4. Если пропала сеть</h3><p>В «Чатах» нажмите «Интернет». На двух телефонах выберите Bluetooth или общую сеть Wi-Fi. Один создаёт код, второй его вводит. Сверьте символы. Чтобы вернуться в интернет, нажмите «Рядом» вверху.</p>');
   case 'updates':return releaseSheet();
   case 'checkUpdate':return refreshSettings(true);
   case 'download':return openExternal('https://nodeshift.pw/');
@@ -159,6 +180,10 @@ async function act(route){
   default:if(Object.hasOwn(pages,a))go(route)
  }
 }
+root.oncontextmenu=e=>{
+ const b=e.target.closest('[data-row]');if(!b)return;
+ e.preventDefault();messageMenu(Number(b.dataset.row))
+};
 root.onclick=e=>{
  const b=e.target.closest('[data-act]');
  if(e.target.classList.contains('shade'))return closeModal();

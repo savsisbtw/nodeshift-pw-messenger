@@ -101,28 +101,25 @@ async function flipCamera(){
  const c=callState;if(!c?.video||!c.local||c.flipping)return;
  c.flipping=true;
  const next=c.facing==='user'?'environment':'user';
- const oldTracks=c.local.getVideoTracks();
- oldTracks.forEach(t=>{t.stop();c.local.removeTrack(t)});
+ const sender=c.pc?.getSenders().find(s=>s.track?.kind==='video');
+ c.local.getVideoTracks().forEach(t=>{t.stop();c.local.removeTrack(t)});
  try{
-  const fresh=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:next},width:{ideal:640},height:{ideal:480}},audio:false});
-  const track=fresh.getVideoTracks()[0];
-  if(!track||c!==callState){fresh.getTracks().forEach(t=>t.stop());return}
-  track.enabled=!c.hidden;
-  c.local.addTrack(track);
-  c.facing=next;
-  if(c.pc){
-   const sender=c.pc.getSenders().find(s=>s.track?.kind==='video'||!s.track);
-   if(sender)await sender.replaceTrack(track).catch(()=>{});
+  for(const side of [next,c.facing]){
+   let source;
+   try{
+    source=await navigator.mediaDevices.getUserMedia({video:{facingMode:side===next?{exact:side}:{ideal:side},width:{ideal:640},height:{ideal:480}},audio:false});
+    const track=source.getVideoTracks()[0];
+    if(callState!==c){source.getTracks().forEach(t=>t.stop());return}
+    track.enabled=!c.hidden;
+    if(sender)await sender.replaceTrack(track);
+    if(callState!==c){track.stop();return}
+    c.local.addTrack(track);c.facing=track.getSettings().facingMode||side;
+    attachMedia();
+    if(side!==next)toast('Вторая камера недоступна');
+    return
+   }catch{source?.getTracks().forEach(t=>t.stop());if(callState!==c)return}
   }
-  const v=$('#local');
-  if(v){v.srcObject=c.local;v.classList.toggle('back',c.facing==='environment');v.play().catch(()=>{})}
- }catch{
-  try{
-   const back=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:c.facing},width:{ideal:640},height:{ideal:480}},audio:false});
-   const t=back.getVideoTracks()[0];
-   if(t&&c===callState){t.enabled=!c.hidden;c.local.addTrack(t);attachMedia()}
-  }catch{}
-  toast('Не удалось переключить камеру')
+  toast('Камера недоступна. Звонок продолжается')
  }finally{c.flipping=false}
 }
 async function acceptCall(){
@@ -187,7 +184,7 @@ window.nativeCallAction=a=>{
  else if(a==='end')endCall()
 };
 window.nativeOpenChat=i=>{
- if(account&&people[i])go('chat:'+i,true)
+ if(account&&people[i]?.pub)go('chat:'+i,true)
 };
 function duration(){
  if(!callState?.since)return callState?.phase;
